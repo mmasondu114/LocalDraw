@@ -232,6 +232,20 @@ class SecondPassTests(unittest.TestCase):
         self.assertEqual(wide_out.getpixel((400, 432)), (20, 40, 60))
         self.assertEqual(wide_out.getpixel((1100, 432)), (220, 200, 180))
 
+    def test_storyboard_second_pass_filters_inherited_absent_owner_before_triggers(self):
+        file = "anime/style_a.safetensors"
+        pid, image_id = self._create_project_with_base(loras=[
+            {"file": file, "weight": .8, "character_id": "absent-card", "trigger_words": "absent_marker"}
+        ])
+        project = self.repo.get(pid)
+        del project["quick_sample"]
+        e.save(self.repo.folder(pid) / "project.json", project)
+        for overrides in ({}, {"loras": [{"file": file, "weight": .4, "trigger_words": "absent_marker"}]}):
+            with self.subTest(overrides=overrides):
+                spec = second_pass.validate_request(self.repo, pid, {"source_image_id": image_id, **overrides})
+                self.assertEqual(spec["loras"], [])
+                self.assertNotIn("absent_marker", spec["positive"])
+
     def test_validate_request_isolates_loras_and_rejects_invalid_inputs(self):
         pid, base_id = self._create_project_with_base(
             checkpoint=self.anima,

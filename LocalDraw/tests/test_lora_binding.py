@@ -1,4 +1,5 @@
 import copy
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -81,20 +82,91 @@ class LoraBindingTests(unittest.TestCase):
             result=drawing_settings.loras_for_panel(prefs,self.p,panel)
         self.assertEqual([l["file"] for l in result],["arknights/same.safetensors"])
 
-    def test_checked_character_lora_applies_even_when_character_absent(self):
-        empty_panel={**self.panel,"characters":[]}
-        for mode in ("manual", "characters"):
-            prefs={"mode":mode,"checkpoint":"test","items":[
-                {**self.loras[1],"name":"甲","selected":True,"confirmed":True},
-                {**self.loras[2],"name":"甲乙","selected":False,"confirmed":True},
-            ]}
-            with self.subTest(mode=mode), patch.object(comfyui,"lora_labels",return_value={}):
-                result=drawing_settings.loras_for_panel(prefs,self.p,empty_panel)
-            self.assertEqual([l["file"] for l in result],["genshin/same.safetensors"])
-            self.assertNotIn("target_character_ids", result[0])
+    def test_checked_character_loras_only_load_in_their_panels(self):
+        style, a, b = self.loras
+        items = [{**lora, "name": lora["file"], "selected": True, "confirmed": True}
+                 for lora in self.loras]
+        for mode in ("manual", "characters", "none"):
+            prefs = {"mode": mode, "checkpoint": "test", "items": items}
+            for cast, expected in (([], [style]), (["C001"], [style, a]),
+                                   (["C002"], [style, b]), (["C001", "C002"], [style, a, b])):
+                panel = {**self.panel, "characters": [{"character_id": key} for key in cast]}
+                with self.subTest(mode=mode, cast=cast):
+                    resolved = drawing_settings.loras_for_panel(prefs, self.p, panel, labels={})
+                    self.assertEqual([item["file"] for item in resolved],
+                                     [] if mode == "none" else [item["file"] for item in expected])
+                    if mode != "none":
+                        self.assertEqual([item["target_character_ids"] for item in resolved[1:]],
+                                         [[key] for key in cast])
 
+    def test_only_the_quick_sample_override_can_keep_an_absent_owner(self):
+        item = {**self.loras[1], "selected": True, "target_character_ids": ["C001"]}
+        panel = {**self.panel, "characters": []}
+        self.assertEqual(lb.route([item], self.p, panel, prefs={"items": [item]}), [])
+        kept, = lb.route([item], self.p, panel, keep_unmatched=True)
+        self.assertNotIn("target_character_ids", kept)
+        self.assertEqual(item["target_character_ids"], ["C001"])
 
+    def test_saved_legacy_names_orphans_and_unbound_lighting(self):
+        choices = [
+            {"file": "legacy", "scope": "characters", "characters": ["甲乙"]},
+            {"file": "orphan", "character_id": "deleted-card", "character": "甲"},
+            {"file": "lighting"},
+            {"file": "style", "scope": "global", "character_id": "style-card"},
+            {"file": "krea2/wrong-family.safetensors"},
+        ]
+        prefs = {"mode": "manual", "checkpoint": "test", "items": [
+            {**item, "name": item["file"], "weight": .8, "selected": True, "confirmed": True}
+            for item in choices
+        ]}
+        prefs = drawing_settings.validate(json.loads(json.dumps(prefs)))
+        for cast, expected in (([], ["lighting", "style"]), (["C001"], ["lighting", "style"]),
+                               (["C002"], ["legacy", "lighting", "style"])):
+            panel = {**self.panel, "characters": [{"character_id": key} for key in cast]}
+            with self.subTest(cast=cast):
+                plan = drawing_settings.loras_for_panel(prefs, self.p, panel, labels={})
+                self.assertEqual([item["file"] for item in plan], expected)
+                self.assertEqual(lb.route(json.loads(json.dumps(plan)), self.p, panel), plan)
 
+    def test_file_alias_resolves_shared_binding_before_selection(self):
+        self.p["brief"]["character_refs"][0]["name"] = "/VENTI"
+        self.p["canon"]["characters"][0]["name"] = "Venti"
+        panel = {**self.panel, "characters": [{"character_id": "C001"}]}
+        item = {**self.loras[2], "file": "sdxl/renamed", "name": "Venti",
+                "selected": True, "confirmed": True}
+        labels = {r"old\venti": {"character_id": "saved-a"}}
+        prefs = {"mode": "manual", "checkpoint": "test", "items": [item]}
+        with patch.object(comfyui, "lora_path_aliases", return_value={"old/venti": "sdxl/renamed"}):
+            selected, = drawing_settings.loras_for_panel(prefs, self.p, panel, labels=labels)
+        self.assertEqual(selected["target_character_ids"], ["C001"])
+        self.assertEqual(selected["character_id"], "saved-a")
+
+    def test_legacy_slash_and_case_match_the_whole_name(self):
+        self.p["canon"]["characters"][0]["name"] = "Venti"
+        self.p["canon"]["characters"][1]["name"] = "Ventilia"
+        legacy = {"file": "bard", "characters": ["/VENTI"], "selected": True}
+        self.assertEqual(lb.route([legacy], self.p, self.panel)[0]["target_character_ids"], ["C001"])
+        other = {**self.panel, "characters": [{"character_id": "C002"}]}
+        self.assertEqual(lb.route([legacy], self.p, other), [])
+
+    def test_explicit_global_preference_clears_stale_client_binding(self):
+        item = {**self.loras[1], "target_character_ids": ["C001"]}
+        prefs = {"items": [{"file": item["file"], "scope": "global"}]}
+        panel = {**self.panel, "characters": []}
+        global_item, = lb.route([item], self.p, panel, prefs=prefs)
+        self.assertEqual(global_item["scope"], "global")
+        self.assertNotIn("character_id", global_item)
+        self.assertNotIn("target_character_ids", global_item)
+
+    def test_five_lora_limit_counts_only_effective_weights(self):
+        items = [{**self.lora(f"style-{i}", owner), "name": str(i), "selected": True, "confirmed": True}
+                 for i, owner in enumerate(["saved-a"] * 3 + ["saved-b"] * 3)]
+        prefs = {"mode": "manual", "checkpoint": "test", "items": items}
+        drawing_settings.validate(prefs)
+        panel = {**self.panel, "characters": [{"character_id": "C001"}]}
+        self.assertEqual(len(drawing_settings.loras_for_panel(prefs, self.p, panel, labels={})), 3)
+        with self.assertRaisesRegex(ValueError, "超过五个"):
+            drawing_settings.loras_for_panel(prefs, self.p, self.panel, labels={})
 
     def test_full_paths_and_partial_label_saves_preserve_other_folders(self):
         with tempfile.TemporaryDirectory() as tmp,patch.object(comfyui,"DATA",Path(tmp)), \

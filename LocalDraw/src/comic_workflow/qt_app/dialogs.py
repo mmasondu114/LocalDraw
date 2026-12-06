@@ -977,7 +977,7 @@ class ImportedSetupDialog(QDialog):
 
         lbox = QWidget()
         ll = QVBoxLayout(lbox)
-        ll.addWidget(QLabel("LoRA（最多 5 个）"))
+        ll.addWidget(QLabel("LoRA（每格最多加载 5 个）"))
         self._lora_search = QLineEdit()
         self._lora_search.setPlaceholderText("筛选 LoRA…")
         self._lora_search.textChanged.connect(self._refresh_loras)
@@ -1085,7 +1085,7 @@ class ImportedSetupDialog(QDialog):
         loras = [{"file": f, "weight": w} for f, w in self._sel_loras.items()]
         setup = {
             "characters": chars[:4],
-            "loras": loras[:5],
+            "loras": loras,
             "common_negative": self._common_neg.text(),
             "reference_previous_panel": self._ref_prev.isChecked(),
             "counts": {p["panel_id"]: self._count.value() for p in self.panels},

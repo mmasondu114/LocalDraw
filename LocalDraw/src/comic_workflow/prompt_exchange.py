@@ -3,7 +3,7 @@
 import copy
 import json
 import uuid
-from . import engine as e, comfyui
+from . import engine as e, comfyui, lora_binding
 from .engine import story_fingerprint
 from .repository import LOCK, safe_id
 from .task_control import checkpoint, active_time
@@ -179,6 +179,19 @@ def effective_negative(row, settings):
     return "\n".join(part for part in (panel, common) if part)
 
 
+def frozen_panel_loras(request, project, panel, labels):
+    result = []
+    for item in request.get("loras_by_panel", {}).get(panel["id"], []):
+        # v0.1.17 explicit imports omitted scope even for resource-owned styles.
+        if item.get("character_id") and "scope" not in item and "target_character_ids" not in item:
+            label = labels.get(comfyui.lora_file_key(item["file"]), {})
+            if label.get("scope") == "global" and label.get("character_id") == item["character_id"]:
+                item = {**item, "scope": "global"}
+        if lora_binding.targets(item, project, panel) != []:
+            result.append(copy.deepcopy(item))
+    return result
+
+
 def prepare_import_settings(repo, settings, model, targets, bundle):
     from .characters import CharacterLibrary
     from .character_prompt_cleanup import default_visual_prompt
@@ -228,7 +241,7 @@ def prepare_import_settings(repo, settings, model, targets, bundle):
             suffix = ", ".join(s["prompt"] for s in looks if s["prompt"])
             e.need(len(positive) + len(suffix) + 1 <= 20000, row["panel_id"] + " 加入角色后提示词过长")
             suffixes[row["panel_id"]] = suffix
-    return (selected_loras(settings.get("loras", []), model),
+    return (selected_loras(settings.get("loras", []), model, storyboard=True),
             {"selected_characters": selected, "character_suffixes": suffixes,
              "reference_previous_panel": chain,
              "common_negative": common, "negative_by_panel": dict(edits),
@@ -280,10 +293,15 @@ def prepare_request(repo, pid, request):
         frozen[panel_id] = copy.deepcopy(cached[image_id])
     # Freeze the resolved per-panel choices with the job, including for resume.
     loras_by_panel = {}
+    labels = comfyui.lora_labels() if explicit_loras else {}
     for _, panel in panels(project):
         if panel["id"] in targets:
-            loras_by_panel[panel["id"]] = explicit_loras if explicit_loras is not None else (
-                drawing_settings.loras_for_panel({**prefs, "checkpoint": model}, project, panel) if prefs else [])
+            if explicit_loras is not None:
+                resolved = lora_binding.route(explicit_loras, project, panel, labels, prefs)
+                e.need(len(resolved) <= lora_binding.MAX_LORAS, f"{panel['id']} 的 LoRA 叠加超过五个")
+            else:
+                resolved = drawing_settings.loras_for_panel({**prefs, "checkpoint": model}, project, panel) if prefs else []
+            loras_by_panel[panel["id"]] = resolved
             if editing:
                 e.need(not loras_by_panel[panel['id']], 'Qwen 编辑试验请关闭 LoRA，使用固定图像参考')
             if explicit_loras is None and not editing and panel["id"] not in frozen and (prefs or {}).get("reference_character_id"):
@@ -327,9 +345,11 @@ def draw_imported(app, pid, request, update, jid):
     repo = app.repo
     bundle = load_import(repo, pid, request["bundle"])
     rows = [r for r in bundle["panels"] if r["panel_id"] in request["targets"]]
+    project = repo.get(pid)
+    by_id = {panel["id"]: panel for _, panel in panels(project)}
     chained = request.get("reference_previous_panel", False)
     if chained:
-        order = {p["id"]: i for i, (_, p) in enumerate(panels(repo.get(pid)))}
+        order = {p["id"]: i for i, (_, p) in enumerate(panels(project))}
         rows.sort(key=lambda row: order[row["panel_id"]])
     total = sum(len(slots_for_panel(request, row['panel_id'])) for row in rows)
     report = {"import": bundle["id"], "batches": [], "errors": [], "total": total}
@@ -366,7 +386,7 @@ def draw_imported(app, pid, request, update, jid):
         lora_labels = comfyui.lora_labels()
         for index, row in enumerate(rows):
             chain_reference = None
-            panel_loras = copy.deepcopy(request.get("loras_by_panel", {}).get(row["panel_id"], []))
+            panel_loras = frozen_panel_loras(request, project, by_id[row["panel_id"]], lora_labels)
             pos_text = effective_positive(row, request)
             for item in panel_loras:
                 trig = str(item.get("trigger_words") or "").strip() or resolve_lora_trigger(item.get("file", ""), lora_labels)

@@ -210,7 +210,7 @@ class DirectImportsTest(unittest.TestCase):
         request = {**saved, "candidate_count": 1, "checkpoint": "test", "import_setup": options}
         with patch("comic_workflow.quick_sample.selected_loras", return_value=chosen) as resolve:
             frozen = prompt_exchange.prepare_request(self.repo, self.pid, request)
-            resolve.assert_called_once_with(chosen, "test")
+            resolve.assert_called_once_with(chosen, "test", storyboard=True)
         with patch.object(prompt_exchange.comfyui, "run_batch", return_value={"id":"demo"}) as draw:
             result = prompt_exchange.draw_imported(Mock(repo=self.repo), self.pid, frozen, lambda _:None, "setup")
         self.assertEqual(result["total"], 4)

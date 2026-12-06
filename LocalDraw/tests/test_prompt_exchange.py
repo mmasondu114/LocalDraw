@@ -1,4 +1,5 @@
 import copy
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -173,6 +174,81 @@ class PromptExchangeTests(unittest.TestCase):
             x.draw_imported(app,self.pid,request,lambda _:None,"first")
             x.draw_imported(app,self.pid,request,lambda _:None,"resume")
         self.assertEqual(len(calls),4)
+
+    def test_import_and_legacy_queue_filter_before_triggers_and_comfy_submission(self):
+        from PIL import Image
+        project_panels = [panel for _, panel in x.panels(self.project)][:2]
+        actor = project_panels[0]["characters"][0]["character_id"]
+        project_panels[0]["characters"] = [{"character_id": actor}]
+        project_panels[1]["characters"] = []
+        e.save(self.repo.folder(self.pid) / "project.json", self.project)
+        doc = x.export_storyboard(self.repo, self.pid)
+        doc["panels"] = doc["panels"][:2]
+        for row in doc["panels"]:
+            row.update(positive="quiet street", negative="")
+        saved = self.save(doc)
+        checkpoint = "krea2_turbo_bf16.safetensors"
+        files = [f"krea2/{i}.safetensors" for i in range(6)]
+        labels = {f: {"character_id": "project:" + actor if i == 0 else "absent",
+                      "trigger_words": f"trigger_{i}"} for i, f in enumerate(files)}
+        labels[files[-1]].update(character_id="resource-card", scope="global")
+        choices = [{"file": f, "weight": 0.7, "trigger_words": labels[f]["trigger_words"]} for f in files]
+        root = Path(self.tmp.name) / "models"
+        for f in files:
+            path = root / "loras" / f
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        compatible = {"structurally_compatible": True, "family": "krea2"}
+        installed = {"ready": True, "checkpoints": [checkpoint], "loras": files}
+        workflows = []
+        def api(path, body=None):
+            if path == "/prompt":
+                workflows.append(body["prompt"])
+                return {"prompt_id": "mock"}
+            self.assertEqual(path, "/history/mock")
+            return {"mock": {"outputs": {"7": {"images": [{"filename": "test.png"}]}}}}
+        png = io.BytesIO()
+        Image.new("RGB", (8, 8)).save(png, format="PNG")
+        opener = Mock()
+        opener.open.side_effect = lambda *a, **kw: io.BytesIO(png.getvalue())
+        with (patch.object(comfyui, "discover", return_value=installed),
+              patch.object(comfyui, "model_directory", return_value=root),
+              patch.object(comfyui, "lora_labels", return_value=labels),
+              patch("comic_workflow.lora_inspection.inspect_local", return_value=dict.fromkeys(files, compatible)),
+              patch("comic_workflow.lora_inspection.inspect_lora", return_value=compatible),
+              patch.object(comfyui, "ComfyProgress") as watcher,
+              patch.object(comfyui, "api", side_effect=api),
+              patch("urllib.request.build_opener", return_value=opener)):
+            watcher.return_value.poll.return_value = None
+            request = x.prepare_request(self.repo, self.pid, {"bundle": saved["id"], "checkpoint": checkpoint,
+                                        "candidate_count": 1, "import_setup": {"loras": choices}})
+            first, empty = request["targets"]
+            plans = request["loras_by_panel"]
+            self.assertEqual([i["file"] for i in plans[first]], [files[0], files[-1]])
+            self.assertEqual([i["file"] for i in plans[empty]], [files[-1]])
+            # Simulate a saved v0.1.17 job and a library rebind after enqueue.
+            plans[empty].insert(0, {**plans[first][0], "selected": True})
+            del plans[empty][-1]["scope"]  # v0.1.17 omitted resource-card scope on explicit import
+            labels[files[0]]["character_id"] = ""
+            before = copy.deepcopy(request)
+            from comic_workflow.night_queue import NightQueue
+            queue = NightQueue(SimpleNamespace(repo=self.repo))
+            self.addCleanup(queue.close)
+            queued = queue.add(self.pid, "legacy import", request)
+            preview = queue.preview(queued["queued"])
+            self.assertEqual([i["file"] for i in preview["panels"][1]["loras"]], [files[-1]])
+            app = SimpleNamespace(repo=self.repo, model=Mock(), comfy=Mock())
+            result = x.draw_imported(app, self.pid, request, lambda _: None, "resume")
+            self.assertFalse(result["errors"], result["errors"])
+            self.assertEqual(request, before)
+        self.assertEqual(len(workflows), 2)
+        for workflow, indexes in zip(workflows, ([0, 5], [5])):
+            loaders = [node["inputs"]["lora_name"] for node in workflow.values()
+                       if node["class_type"] == "LoraLoader"]
+            self.assertEqual(loaders, [files[i] for i in indexes])
+            positive = workflow["2"]["inputs"]["text"]
+            self.assertIn("quiet street", positive)
+            self.assertEqual([i for i in range(6) if f"trigger_{i}" in positive], indexes)
 
     def test_selected_character_reference_is_frozen_only_for_visible_panels(self):
         from comic_workflow import anima_consistency as ac

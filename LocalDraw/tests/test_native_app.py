@@ -128,6 +128,30 @@ class NativePySide6UITests(unittest.TestCase):
         repo = Repository(Path(tmp_dir) / "projects")
         return StudioApp(repo=repo, keep_alive_comfy=True)
 
+    def test_import_dialog_submits_all_checked_loras_for_per_panel_routing(self):
+        from PySide6.QtCore import Qt
+        from comic_workflow.qt_app.dialogs import ImportedSetupDialog
+
+        checkpoint = "krea2_turbo_bf16.safetensors"
+        files = [f"krea2/role-{i}.safetensors" for i in range(6)]
+        app = Mock()
+        app.drawing_options.return_value = {
+            "comfy": {"checkpoints": [checkpoint], "loras": files},
+            "diffusion_models": {checkpoint: {"family": "krea2"}},
+            "lora_inspection": {file: {"family": "Krea2"} for file in files},
+        }
+        app.characters_data.return_value = {}
+        app.ui_state.lora_weights.return_value = {}
+        app.ui_state.favorite_loras.return_value = []
+        app.action.return_value = {}
+        dialog = ImportedSetupDialog(app, "comic", "bundle", [{"panel_id": "P001-K01"}])
+        self.addCleanup(dialog.close)
+        for index in range(dialog._lora_list.count()):
+            dialog._lora_list.item(index).setCheckState(Qt.CheckState.Checked)
+        dialog._submit(queued=True)
+        submitted = app.action.call_args.args[0]["import_setup"]["loras"]
+        self.assertCountEqual([item["file"] for item in submitted], files)
+
     def test_main_window_home_prompt_lora_search_and_second_pass(self):
         from comic_workflow.qt_app.main_window import StudioMainWindow
         from comic_workflow.qt_app.theme import apply_theme
