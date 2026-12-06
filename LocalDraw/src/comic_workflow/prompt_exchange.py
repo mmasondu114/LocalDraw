@@ -179,6 +179,19 @@ def effective_negative(row, settings):
     return "\n".join(part for part in (panel, common) if part)
 
 
+def frozen_panel_loras(request, project, panel, labels):
+    result = []
+    for item in request.get("loras_by_panel", {}).get(panel["id"], []):
+        # v0.1.17 explicit imports omitted scope even for resource-owned styles.
+        if item.get("character_id") and "scope" not in item and "target_character_ids" not in item:
+            label = labels.get(comfyui.lora_file_key(item["file"]), {})
+            if label.get("scope") == "global" and label.get("character_id") == item["character_id"]:
+                item = {**item, "scope": "global"}
+        if lora_binding.targets(item, project, panel) != []:
+            result.append(copy.deepcopy(item))
+    return result
+
+
 def prepare_import_settings(repo, settings, model, targets, bundle):
     from .characters import CharacterLibrary
     from .character_prompt_cleanup import default_visual_prompt
@@ -373,11 +386,7 @@ def draw_imported(app, pid, request, update, jid):
         lora_labels = comfyui.lora_labels()
         for index, row in enumerate(rows):
             chain_reference = None
-            # Older queued jobs can contain an absent owner. Use frozen bindings
-            # before inserting any trigger; later library edits belong to future jobs.
-            key = row["panel_id"]
-            panel_loras = [copy.deepcopy(item) for item in request.get("loras_by_panel", {}).get(key, [])
-                           if lora_binding.targets(item, project, by_id[key]) != []]
+            panel_loras = frozen_panel_loras(request, project, by_id[row["panel_id"]], lora_labels)
             pos_text = effective_positive(row, request)
             for item in panel_loras:
                 trig = str(item.get("trigger_words") or "").strip() or resolve_lora_trigger(item.get("file", ""), lora_labels)

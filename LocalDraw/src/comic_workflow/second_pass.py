@@ -631,6 +631,16 @@ def validate_request(repo, pid, request):
                 if lora_matches_checkpoint(comfyui.lora_file_key(l.get("file", "")), checkpoint)
             ]
         loras = selected_loras(raw_loras, checkpoint, discovery)
+        if loras and not (p.get("quick_sample") or p.get("prompt_board")):
+            from . import drawing_settings, lora_binding
+            from .prompt_exchange import panels
+            panel_id = base_batch.get("panel_id", "P001-K01")
+            panel = next((panel for _, panel in panels(p) if panel["id"] == panel_id), None)
+            e.need(panel, "原图所属分镜已不存在")
+            prefs = drawing_settings.load(repo, pid) or {}
+            # The desktop sends just files and weights when editing an existing batch.
+            bindings = [*base_batch.get("loras", []), *prefs.get("items", [])]
+            loras = lora_binding.route(loras, p, panel, comfyui.lora_labels(), {"items": bindings})
         final_positive = apply_lora_triggers(positive, loras)
 
     with Image.open(source_path) as im:

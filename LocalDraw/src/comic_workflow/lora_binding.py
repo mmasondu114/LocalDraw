@@ -7,6 +7,11 @@ from .character_binding import panel_characters
 MAX_LORAS = 5  # Four character weights plus one shared anime style.
 
 
+def has_binding(item):
+    return ("character_id" in item or item.get("scope") == "global"
+            or bool(item.get("characters") or item.get("character")))
+
+
 def binding(item):
     """An explicit empty ID means global style; absent ID retains legacy names."""
     if "character_id" in item:
@@ -32,23 +37,22 @@ def targets(item, project, panel):
     if not owner["names"]:
         return None
     # Exact names only for old records, never fuzzy matching or prefix matching.
-    return [c for c in cast if c["name"] in owner["names"]]
+    names = {name.lstrip("/").casefold() for name in owner["names"]}
+    return [c for c in cast if c["name"].lstrip("/").casefold() in names]
 
 
 def route(loras, project, panel, labels=None, prefs=None, *, keep_unmatched=False):
     from .comfyui import lora_file_key
 
     result = []
-    settings = {lora_file_key(i["file"]): i for i in (prefs or {}).get("items", [])}
+    settings = {lora_file_key(i["file"]): i for i in (prefs or {}).get("items", []) if has_binding(i)}
     labels = {lora_file_key(name): label for name, label in (labels or {}).items()}
     for original in loras:
         item = copy.deepcopy(original)
         item["file"] = lora_file_key(item["file"])
         # Shared saved bindings take priority at all entry points, including old clients.
         label = labels.get(item["file"], {})
-        owner = label if "character_id" in label else settings.get(item["file"], item)
-        if "character_id" not in owner and not owner.get("characters") and not owner.get("character"):
-            owner = item
+        owner = label if "character_id" in label or label.get("scope") == "global" else settings.get(item["file"], item)
         matched = targets(owner, project, panel)
         if matched == [] and not keep_unmatched:
             continue

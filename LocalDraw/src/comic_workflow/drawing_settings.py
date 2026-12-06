@@ -40,7 +40,7 @@ def validate(value):
             "LoRA 选择无效",
         )
         e.need(
-            item.get("scope", "story") in ["story", "characters"], "LoRA 应用范围无效"
+            item.get("scope", "story") in ["story", "characters", "global"], "LoRA 应用范围无效"
         )
         names = item.get("characters", [])
         e.need(
@@ -62,7 +62,7 @@ def loras_for_panel(value, project, panel, *, labels=None):
     from .lora_binding import route, targets
     from .lora_folders import matches
     from .comfyui import lora_file_key, lora_labels
-    labels = lora_labels() if labels is None else labels
+    labels = lora_labels() if labels is None else {lora_file_key(f): label for f, label in labels.items()}
     result = []
     items = [{**item, "file": lora_file_key(item["file"])} for item in value["items"]]
     if value["mode"] == "characters":
@@ -75,7 +75,7 @@ def loras_for_panel(value, project, panel, *, labels=None):
         if item.get("incompatible"):
             continue
         label = labels.get(item["file"], {})
-        owner = label if "character_id" in label else item
+        owner = label if "character_id" in label or label.get("scope") == "global" else item
         matched = targets(owner, project, panel)
         scope = "story" if matched is None else "characters"
         chosen = matched != [] and (item["selected"] or (value["mode"] == "characters" and bool(matched)))

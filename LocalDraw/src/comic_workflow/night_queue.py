@@ -110,11 +110,16 @@ class NightQueue:
                      "options": {key: spec.get(key) for key in ("aspect_ratio", "consistency_lora", "seed")}}]
             checkpoint, count = spec["checkpoint"], spec["count"]
         else:
-            from .prompt_exchange import effective_negative, effective_positive, load_import
+            from .comfyui import lora_labels
+            from .prompt_exchange import effective_negative, effective_positive, frozen_panel_loras, load_import, panels
             bundle = load_import(self.app.repo, item["project"], request["bundle"])
+            project = self.app.repo.get(item["project"])
+            by_id = {panel["id"]: panel for _, panel in panels(project)}
+            labels = lora_labels()
+            e.need(set(request["targets"]) <= by_id.keys(), "分镜已更改，请重新提交")
             rows = [{"panel_id": row["panel_id"], "positive": effective_positive(row, request),
                      "negative": effective_negative(row, request),
-                     "loras": request.get("loras_by_panel", {}).get(row["panel_id"], []),
+                     "loras": frozen_panel_loras(request, project, by_id[row["panel_id"]], labels),
                      "has_reference": row["panel_id"] in request.get("references_by_panel", {})}
                     for row in bundle["panels"] if row["panel_id"] in request["targets"]]
             checkpoint, count = request["checkpoint"], request["candidate_count"]

@@ -191,7 +191,7 @@ class PromptExchangeTests(unittest.TestCase):
         files = [f"krea2/{i}.safetensors" for i in range(6)]
         labels = {f: {"character_id": "project:" + actor if i == 0 else "absent",
                       "trigger_words": f"trigger_{i}"} for i, f in enumerate(files)}
-        labels[files[-1]]["scope"] = "global"  # style owned by a resource card
+        labels[files[-1]].update(character_id="resource-card", scope="global")
         choices = [{"file": f, "weight": 0.7, "trigger_words": labels[f]["trigger_words"]} for f in files]
         root = Path(self.tmp.name) / "models"
         for f in files:
@@ -228,8 +228,15 @@ class PromptExchangeTests(unittest.TestCase):
             self.assertEqual([i["file"] for i in plans[empty]], [files[-1]])
             # Simulate a saved v0.1.17 job and a library rebind after enqueue.
             plans[empty].insert(0, {**plans[first][0], "selected": True})
+            del plans[empty][-1]["scope"]  # v0.1.17 omitted resource-card scope on explicit import
             labels[files[0]]["character_id"] = ""
             before = copy.deepcopy(request)
+            from comic_workflow.night_queue import NightQueue
+            queue = NightQueue(SimpleNamespace(repo=self.repo))
+            self.addCleanup(queue.close)
+            queued = queue.add(self.pid, "legacy import", request)
+            preview = queue.preview(queued["queued"])
+            self.assertEqual([i["file"] for i in preview["panels"][1]["loras"]], [files[-1]])
             app = SimpleNamespace(repo=self.repo, model=Mock(), comfy=Mock())
             result = x.draw_imported(app, self.pid, request, lambda _: None, "resume")
             self.assertFalse(result["errors"], result["errors"])
