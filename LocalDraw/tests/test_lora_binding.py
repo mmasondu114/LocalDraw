@@ -81,20 +81,40 @@ class LoraBindingTests(unittest.TestCase):
             result=drawing_settings.loras_for_panel(prefs,self.p,panel)
         self.assertEqual([l["file"] for l in result],["arknights/same.safetensors"])
 
-    def test_checked_character_lora_applies_even_when_character_absent(self):
-        empty_panel={**self.panel,"characters":[]}
-        for mode in ("manual", "characters"):
-            prefs={"mode":mode,"checkpoint":"test","items":[
-                {**self.loras[1],"name":"甲","selected":True,"confirmed":True},
-                {**self.loras[2],"name":"甲乙","selected":False,"confirmed":True},
-            ]}
-            with self.subTest(mode=mode), patch.object(comfyui,"lora_labels",return_value={}):
-                result=drawing_settings.loras_for_panel(prefs,self.p,empty_panel)
-            self.assertEqual([l["file"] for l in result],["genshin/same.safetensors"])
-            self.assertNotIn("target_character_ids", result[0])
+    def test_checked_character_loras_only_load_in_their_panels(self):
+        style, a, b = self.loras
+        items = [{**lora, "name": lora["file"], "selected": True, "confirmed": True}
+                 for lora in self.loras]
+        for mode in ("manual", "characters", "none"):
+            prefs = {"mode": mode, "checkpoint": "test", "items": items}
+            for cast, expected in (([], [style]), (["C001"], [style, a]),
+                                   (["C002"], [style, b]), (["C001", "C002"], [style, a, b])):
+                panel = {**self.panel, "characters": [{"character_id": key} for key in cast]}
+                with self.subTest(mode=mode, cast=cast):
+                    resolved = drawing_settings.loras_for_panel(prefs, self.p, panel, labels={})
+                    self.assertEqual([item["file"] for item in resolved],
+                                     [] if mode == "none" else [item["file"] for item in expected])
+                    if mode != "none":
+                        self.assertEqual([item["target_character_ids"] for item in resolved[1:]],
+                                         [[key] for key in cast])
 
+    def test_only_the_quick_sample_override_can_keep_an_absent_owner(self):
+        item = {**self.loras[1], "selected": True, "target_character_ids": ["C001"]}
+        panel = {**self.panel, "characters": []}
+        self.assertEqual(lb.route([item], self.p, panel, prefs={"items": [item]}), [])
+        kept, = lb.route([item], self.p, panel, keep_unmatched=True)
+        self.assertNotIn("target_character_ids", kept)
+        self.assertEqual(item["target_character_ids"], ["C001"])
 
-
+    def test_five_lora_limit_counts_only_effective_weights(self):
+        items = [{**self.lora(f"style-{i}", owner), "name": str(i), "selected": True, "confirmed": True}
+                 for i, owner in enumerate(["saved-a"] * 3 + ["saved-b"] * 3)]
+        prefs = {"mode": "manual", "checkpoint": "test", "items": items}
+        drawing_settings.validate(prefs)
+        panel = {**self.panel, "characters": [{"character_id": "C001"}]}
+        self.assertEqual(len(drawing_settings.loras_for_panel(prefs, self.p, panel, labels={})), 3)
+        with self.assertRaisesRegex(ValueError, "超过五个"):
+            drawing_settings.loras_for_panel(prefs, self.p, self.panel, labels={})
 
     def test_full_paths_and_partial_label_saves_preserve_other_folders(self):
         with tempfile.TemporaryDirectory() as tmp,patch.object(comfyui,"DATA",Path(tmp)), \

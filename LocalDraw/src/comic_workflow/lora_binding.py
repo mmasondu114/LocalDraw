@@ -50,19 +50,19 @@ def route(loras, project, panel, labels=None, prefs=None, *, keep_unmatched=Fals
         if "character_id" not in owner and not owner.get("characters") and not owner.get("character"):
             owner = item
         matched = targets(owner, project, panel)
-        explicitly_selected = bool(
-            keep_unmatched
-            or item.get("selected")
-            or settings.get(item["file"], {}).get("selected")
-        )
-        if matched == [] and not explicitly_selected:
-            continue  # absent characters must never leak into this panel
+        if matched == [] and not keep_unmatched:
+            continue
         item.pop("target_character_ids", None)
-        if "character_id" in owner:
-            item.update(binding(owner))
+        if owner is not item:
+            # Freeze the winning binding, including legacy names and global scope.
+            # Mixing fields from two owners can change the scope on a resumed job.
+            for field in ("character_id", "character", "characters", "scope"):
+                if field in owner:
+                    item[field] = copy.deepcopy(owner[field])
+                else:
+                    item.pop(field, None)
         if matched:
             e.need(len(matched) == 1, "一个角色 LoRA 只能关联一个角色，请重新指定：" + item["file"])
-            item.update(binding(owner))
             item["target_character_ids"] = [matched[0]["id"]]
             item["character"] = matched[0]["name"]
         result.append(item)

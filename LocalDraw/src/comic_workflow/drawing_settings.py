@@ -48,12 +48,6 @@ def validate(value):
             and all(isinstance(name, str) and name for name in names),
             "请选择要应用的角色",
         )
-    if value["mode"] == "manual":
-        e.need(
-            sum(x["selected"] and x.get("scope", "story") == "story" for x in items)
-            <= MAX_LORAS,
-            "整部作品最多同时应用五个 LoRA；单格叠加上限也是五个",
-        )
     return value
 
 
@@ -65,7 +59,8 @@ def load(repo, pid):
 def loras_for_panel(value, project, panel, *, labels=None):
     if value["mode"] == "none":
         return []
-    from .lora_binding import targets
+    from .lora_binding import route, targets
+    from .lora_folders import matches
     from .comfyui import lora_file_key, lora_labels
     labels = lora_labels() if labels is None else labels
     result = []
@@ -75,7 +70,6 @@ def loras_for_panel(value, project, panel, *, labels=None):
         items += [{**label, "file":file, "selected":False, "confirmed":label.get("confirmed", False)}
                   for file, label in labels.items() if file not in known and label.get("character_id")]
     for item in items:
-        from .lora_folders import matches
         if not matches(item["file"], value["checkpoint"]):
             continue
         if item.get("incompatible"):
@@ -84,8 +78,7 @@ def loras_for_panel(value, project, panel, *, labels=None):
         owner = label if "character_id" in label else item
         matched = targets(owner, project, panel)
         scope = "story" if matched is None else "characters"
-        matches = bool(matched)
-        chosen = bool(item["selected"]) or (value["mode"] == "characters" and matches)
+        chosen = matched != [] and (item["selected"] or (value["mode"] == "characters" and bool(matched)))
         if chosen:
             result.append(
                 {
@@ -100,12 +93,12 @@ def loras_for_panel(value, project, panel, *, labels=None):
                     "confirmed_compatibility": item["confirmed"],
                 }
             )
+    result = route(result, project, panel, labels, value)
     e.need(
         len(result) <= MAX_LORAS,
         f"{panel['id']} 的全剧本与角色 LoRA 叠加超过五个，请在第一步减少选择",
     )
-    from .lora_binding import route
-    return route(result, project, panel, labels, value)
+    return result
 
 
 def save(repo, pid, value):

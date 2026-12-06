@@ -130,10 +130,13 @@ def selected_characters(repo, items, use_reference=False):
     return refs, selections
 
 
-def selected_loras(items, checkpoint, installed=None):
+def selected_loras(items, checkpoint, installed=None, *, storyboard=False):
     """Resolve user selections locally; compatibility is structural, not quality approval."""
-    from .lora_binding import MAX_LORAS
-    e.need(isinstance(items, list) and len(items) <= MAX_LORAS, "最多同时选择 5 个 LoRA")
+    from .lora_binding import MAX_LORAS, binding
+    if storyboard:
+        e.need(isinstance(items, list) and len(items) <= 10000, "LoRA 列表无效")
+    else:
+        e.need(isinstance(items, list) and len(items) <= MAX_LORAS, "最多同时选择 5 个 LoRA")
     if not items:
         return []
     from .lora_inspection import inspect_local, resolve_lora_trigger
@@ -163,7 +166,7 @@ def selected_loras(items, checkpoint, installed=None):
         selected.append({"file": file, "label": labels.get(file, {}).get("name") or file,
                          "weight": weight, "clip_weight": weight,
                          "trigger_words": resolved_trig,
-                         **({"character_id": labels[file]["character_id"], "character": labels[file].get("character", "")}
+                         **(binding(labels[file])
                             if "character_id" in labels.get(file, {}) else
                             {k: item[k] for k in ("character_id", "character", "scope", "characters", "target_character_ids") if k in item}),
                          "experimental_checkpoint": checkpoint, "confirmed_compatibility": False})
