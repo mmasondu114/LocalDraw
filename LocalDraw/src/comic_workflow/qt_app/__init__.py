@@ -81,7 +81,6 @@ def launch_desktop(*, smoke: bool = False) -> int:
         return 0
 
     win.showMaximized()
-    studio.warmup_caches_async()
     rc = qt_app.exec()
     studio.shutdown(keep_comfy=studio.comfy.keep_alive)
     from PySide6.QtCore import QThreadPool

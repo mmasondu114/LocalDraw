@@ -26,6 +26,31 @@ if TYPE_CHECKING:
     from ..app_core import StudioApp
 
 
+class _ActionFrame(QFrame):
+    """Clicking the surrounding surface invokes the same action as its primary button."""
+
+    def __init__(self, title: str):
+        super().__init__()
+        self.action = QPushButton(title, self)
+        self._pressed = False
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._pressed = True
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._pressed:
+            self._pressed = False
+            if self.rect().contains(event.position().toPoint()):
+                self.action.click()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
 class _CardBadgeIcon(QWidget):
     """Crisp 38x38 soft-tinted rounded badge with 20px monochrome vector icon."""
 
@@ -156,7 +181,7 @@ class HomePage(QWidget):
             ("04", "storyboard", "分镜出图", "生成分镜画格、逐格选图并排版为整页。", "新建分镜", self.prompt_board_requested, False),
         ]
         for idx, (num, ic_name, card_title, desc, cta, sig, is_hero) in enumerate(cards):
-            card = QFrame()
+            card = _ActionFrame(cta)
             card.setObjectName("HeroCard" if is_hero else "HomeCard")
             cl = QVBoxLayout(card)
             cl.setContentsMargins(18, 16, 18, 16)
@@ -180,7 +205,8 @@ class HomePage(QWidget):
             d_lbl.setWordWrap(True)
             d_lbl.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
 
-            btn = QPushButton(cta)
+            btn = card.action
+            btn.setAccessibleName(card_title)
             btn.setProperty("primary", is_hero)
             btn.setMinimumHeight(34)
             btn.clicked.connect(sig.emit)
@@ -241,10 +267,11 @@ class HomePage(QWidget):
         rt = QLabel("最近作品")
         rt.setObjectName("SectionTitle")
         self._search = QLineEdit()
-        self._search.setPlaceholderText("筛选作品…")
+        self._search.setPlaceholderText("筛选作品，回车打开唯一结果")
         self._search.setClearButtonEnabled(True)
-        self._search.setMaximumWidth(240)
+        self._search.setMinimumWidth(228)
         self._search.textChanged.connect(self._render_projects)
+        self._search.returnPressed.connect(self._open_only_match)
         self._manage_btn = QPushButton("管理")
         self._manage_btn.setProperty("ghost", True)
         self._manage_btn.setIconSize(QSize(14, 14))
@@ -340,7 +367,7 @@ class HomePage(QWidget):
             drafts = []
         self._draft_box.setVisible(bool(drafts))
         for d in drafts[:5]:
-            row = QFrame()
+            row = _ActionFrame("打开")
             row.setObjectName("ListRow")
             hl = QHBoxLayout(row)
             hl.setContentsMargins(10, 7, 10, 7)
@@ -348,7 +375,8 @@ class HomePage(QWidget):
             t.setStyleSheet("font-weight: 600;")
             m = QLabel("剧本草稿")
             m.setObjectName("Muted")
-            btn = QPushButton("打开")
+            btn = row.action
+            btn.setAccessibleName(f"打开草稿 {t.text()}")
             btn.setProperty("compact", True)
             jid = d["id"]
             btn.clicked.connect(lambda _=False, j=jid: self.open_draft_requested.emit(j))
@@ -356,6 +384,12 @@ class HomePage(QWidget):
             hl.addWidget(m)
             hl.addWidget(btn)
             self._draft_list.addWidget(row)
+
+    def _open_only_match(self) -> None:
+        if self._proj_list.count() == 1:
+            row = self._proj_list.itemAt(0).widget()
+            if isinstance(row, _ActionFrame):
+                row.action.click()
 
     def _render_projects(self) -> None:
         self._clear_layout(self._proj_list)
@@ -372,7 +406,7 @@ class HomePage(QWidget):
             return
 
         for p in matches[:10]:
-            row = QFrame()
+            row = _ActionFrame("打开")
             row.setObjectName("ListRow")
             hl = QHBoxLayout(row)
             hl.setContentsMargins(10, 8, 10, 8)
@@ -381,7 +415,12 @@ class HomePage(QWidget):
             title = QLabel(p.get("title") or p["id"])
             title.setStyleSheet("font-weight: 600;")
             pages = int(p.get("pages") or 0)
-            kind = "分镜出图" if p.get("prompt_board") else f"{pages} 页分镜"
+            if p.get("prompt_board"):
+                kind = "分镜出图"
+            elif p.get("quick_sample"):
+                kind = "提示词出图"
+            else:
+                kind = f"{pages} 页分镜" if pages else "剧本"
             meta = QLabel(f"上次 · {kind}" if p["id"] == last_pid else kind)
             meta.setObjectName("Muted")
 
@@ -396,7 +435,8 @@ class HomePage(QWidget):
                 setup_btn.clicked.connect(lambda _=False, x=pid: self.open_import_setup_requested.emit(x))
                 hl.addWidget(setup_btn)
 
-            open_btn = QPushButton("打开")
+            open_btn = row.action
+            open_btn.setAccessibleName(f"打开作品 {title.text()}")
             open_btn.setProperty("compact", True)
             open_btn.clicked.connect(lambda _=False, x=pid: self.open_project_requested.emit(x))
             hl.addWidget(open_btn)

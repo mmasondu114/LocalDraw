@@ -161,28 +161,8 @@ class StudioApp:
         from .night_queue import NightQueue
 
         self.night_queue = NightQueue(self)
-        self._cache_lock = threading.Lock()
-        self._warmed = False
         self._shutdown_done = False
         atexit.register(self.shutdown)
-
-    def warmup_caches_async(self) -> None:
-        """Preload disk-cached LoRA metadata and character index off the UI thread."""
-        with self._cache_lock:
-            if self._warmed:
-                return
-            self._warmed = True
-
-        def _worker():
-            try:
-                comfyui.discover(probe=False)
-                inspect_local()
-                self.characters.searchable_listing()
-            except Exception:
-                pass
-
-        t = threading.Thread(target=_worker, name="studio-warmup", daemon=True)
-        t.start()
 
     def has_active_work(self) -> bool:
         with self.jobs.lock:

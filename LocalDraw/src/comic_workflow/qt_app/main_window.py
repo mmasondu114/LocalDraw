@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMessageBox,
+    QProgressBar,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -159,7 +160,7 @@ class StudioMainWindow(QMainWindow):
         # Fixed Slim 48px Header Bar
         root.addWidget(self._build_header())
 
-        # Page Stack: 0 = HomePage, 1 = Workspace Shell
+        # Home, workspace and cancellable loading view
         self._root_stack = QStackedWidget()
         root.addWidget(self._root_stack, 1)
 
@@ -183,6 +184,39 @@ class StudioMainWindow(QMainWindow):
         self._root_stack.addWidget(self._home)
 
         self._root_stack.addWidget(self._build_workspace_shell())
+        self._opening = None
+        self._loading_page = QWidget()
+        panel = QFrame()
+        panel.setObjectName("Pane")
+        panel.setFixedWidth(420)
+        QVBoxLayout(self._loading_page).addWidget(panel, 0, Qt.AlignmentFlag.AlignCenter)
+        body = QVBoxLayout(panel)
+        body.setContentsMargins(24, 22, 24, 20)
+        body.setSpacing(14)
+        self._loading_title = QLabel()
+        self._loading_title.setObjectName("SectionTitle")
+        body.addWidget(self._loading_title)
+        self._loading_text = QLabel()
+        self._loading_text.setObjectName("Muted")
+        self._loading_text.setTextFormat(Qt.TextFormat.PlainText)
+        self._loading_text.setWordWrap(True)
+        body.addWidget(self._loading_text)
+        self._loading_bar = QProgressBar()
+        self._loading_bar.setFixedHeight(5)
+        self._loading_bar.setRange(0, 0)
+        body.addWidget(self._loading_bar)
+        actions = QHBoxLayout()
+        actions.addStretch(1)
+        self._back_btn = QPushButton("返回  Esc")
+        self._back_btn.setShortcut("Esc")
+        self._back_btn.clicked.connect(self._cancel_open)
+        self._retry_btn = QPushButton("重试")
+        self._retry_btn.setProperty("primary", True)
+        self._retry_btn.clicked.connect(lambda: self._open_workspace(self._opening_pid))
+        actions.addWidget(self._back_btn)
+        actions.addWidget(self._retry_btn)
+        body.addLayout(actions)
+        self._root_stack.addWidget(self._loading_page)
 
         self._status_pending = False
         self._closing = False
@@ -511,10 +545,8 @@ class StudioMainWindow(QMainWindow):
         self._home.refresh(self._projects_cache)
 
     def show_home(self) -> None:
+        self._home._resume_btn.setVisible(self._current_stage != "home")
         self._refresh_projects()
-        self._set_btn_active(self._nav_home, True)
-        self._set_btn_active(self._nav_prompt, False)
-        self._set_btn_active(self._nav_board, False)
         self._refresh_icons()
         was_home = self._root_stack.currentIndex() == 0
         self._root_stack.setCurrentIndex(0)
@@ -528,24 +560,116 @@ class StudioMainWindow(QMainWindow):
         self._root_stack.setCurrentIndex(1)
 
     def open_standalone_prompt(self) -> None:
-        if (
-            self._root_stack.currentIndex() == 1
-            and self._current_stage == "prompt"
-            and self._current_pid is None
-            and not self._prompt_page._board_pid
-        ):
+        if self._current_stage == "prompt" and self._current_pid is None and not self._prompt_page._board_pid:
+            self._root_stack.setCurrentIndex(1)
             return
-        reuse_pid = (
-            self._last_transient_pid
-            if self._last_transient_pid and self._last_transient_pid in self.app.repo.transient_ids
-            else (PROMPT_WORKSPACE_ID if self.app.repo.has_prompt_workspace() else None)
-        )
-        if not self._prompt_page.load_session(reuse_pid):
+        self._open_workspace(None)
+
+    def open_project(self, pid: str) -> None:
+        if pid:
+            self._open_workspace(pid)
+
+    def _cancel_open(self) -> None:
+        self._opening = None
+        self._proj_combo.setCurrentIndex(max(0, self._proj_combo.findData(self._current_pid or "")))
+        self._root_stack.setCurrentIndex(self._return_index)
+
+    def _open_workspace(self, pid: str | None) -> None:
+        if self._opening is not None or not self._prompt_page.flush_draft():
             return
-        self._current_pid = None
-        self._configure_stepper("standalone")
-        self._switch_stage("prompt")
+        if self._root_stack.currentWidget() is not self._loading_page:
+            self._return_index = self._root_stack.currentIndex()
+        self._opening_pid = pid
+        self._loading_title.setText("打开作品" if pid else "提示词出图")
+        self._loading_text.setText("正在读取作品内容…" if pid else "正在读取绘图选项、角色和画廊…")
+        self._loading_bar.show()
+        self._retry_btn.hide()
+        self._root_stack.setCurrentWidget(self._loading_page)
+        app = self.app
+        transient = self._last_transient_pid
+
+        def read():
+            session = pid
+            if not session:
+                session = transient if transient and transient in app.repo.transient_ids else (
+                    PROMPT_WORKSPACE_ID if app.repo.has_prompt_workspace() else None
+                )
+            snap = app.snapshot(pid) if pid else None
+            project = snap["project"] if snap else (app.repo.get(session) if session else {})
+            prepared = None
+            if not pid or project.get("prompt_board") or project.get("quick_sample"):
+                prepared = {
+                    "options": app.drawing_options(),
+                    "characters": app.characters_data(compact=True),
+                    "project": project,
+                    "images": (app.images_state(session).get("images") or {}) if session else {},
+                }
+            return session, snap, prepared
+
+        if self._smoke:
+            try:
+                result = read()
+            except Exception as exc:
+                self._workspace_failed(str(exc))
+                return
+            self._workspace_ready(result)
+        else:
+            self._opening = run_async(read, self._workspace_ready, self._workspace_failed).signals
+
+    def _accept_open(self) -> bool:
+        if self._closing or self._root_stack.currentWidget() is not self._loading_page:
+            return False
+        return self._smoke or (self._opening is not None and self.sender() is self._opening)
+
+    @Slot(str)
+    def _workspace_failed(self, error: str) -> None:
+        if not self._accept_open():
+            return
+        self._opening = None
+        self._loading_bar.hide()
+        self._loading_text.setText(f"打开失败。可以重试，或返回继续编辑。\n{error[:240]}")
+        self._retry_btn.show()
+
+    @Slot(object)
+    def _workspace_ready(self, result) -> None:
+        if not self._accept_open():
+            return
+        session, snap, prepared = result
+        pid = self._opening_pid
+        board = bool(snap and snap["project"].get("prompt_board"))
+        try:
+            if prepared and not self._prompt_page.load_session(session, board=board, prepared=prepared):
+                self._cancel_open()
+                return
+            self._current_pid = pid
+            if pid:
+                index = self._proj_combo.findData(pid)
+                if index < 0:
+                    self._refresh_projects()
+                else:
+                    self._proj_combo.setCurrentIndex(index)
+            else:
+                self._proj_combo.setCurrentIndex(0)
+            if board:
+                self._finished_page.load_project(pid, snap)
+            if prepared:
+                self._configure_stepper("board" if board else "standalone")
+                self._switch_stage("prompt", snap=snap)
+            else:
+                self._configure_stepper("comic")
+                self._switch_stage("drawing" if snap["project"].get("pages") else "script", snap=snap)
+        except Exception as exc:
+            self._workspace_failed(str(exc))
+            return
+        self._opening = None
         self._root_stack.setCurrentIndex(1)
+        if pid and not pid.startswith("tmp-"):
+            try:
+                self.app.ui_state.set("last_project", pid)
+            except OSError:
+                self.notify("作品已打开，但没能记住最近作品。请检查磁盘空间和写入权限。", error=True)
+        if prepared and not self._prompt_page.positive.toPlainText():
+            self._prompt_page.positive.setFocus()
 
     def open_new_story(self) -> None:
         self._current_pid = None
@@ -561,35 +685,6 @@ class StudioMainWindow(QMainWindow):
         self._switch_stage("script")
         self._root_stack.setCurrentIndex(1)
 
-    def open_project(self, pid: str) -> None:
-        if not pid:
-            return
-        try:
-            snap = self.app.snapshot(pid)
-        except Exception as exc:
-            self.notify(f"打开作品失败：{exc}", True)
-            return
-        proj = snap["project"]
-        board = bool(proj.get("prompt_board"))
-        if (board or proj.get("quick_sample")) and not self._prompt_page.load_session(pid, board=board):
-            return
-        self._current_pid = pid
-        if not pid.startswith("tmp-"):
-            self.app.ui_state.set("last_project", pid)
-        self._refresh_projects()
-        if board:
-            self._finished_page.load_project(pid, snap)
-            self._configure_stepper("board")
-            self._switch_stage("prompt")
-        elif proj.get("quick_sample"):
-            self._configure_stepper("standalone")
-            self._switch_stage("prompt")
-        else:
-            self._configure_stepper("comic")
-            has_pages = bool(proj.get("pages"))
-            self._switch_stage("drawing" if has_pages else "script")
-        self._root_stack.setCurrentIndex(1)
-
     def _configure_stepper(self, mode: str) -> None:
         vis = {
             "standalone": [],
@@ -601,7 +696,7 @@ class StudioMainWindow(QMainWindow):
         for k, b in self._step_buttons.items():
             b.setVisible(k in vis)
 
-    def _switch_stage(self, stage: str) -> None:
+    def _switch_stage(self, stage: str, *, snap: dict | None = None) -> None:
         self._current_stage = stage
         w = self._stage_widgets.get(stage)
         if w is not None:
@@ -629,7 +724,7 @@ class StudioMainWindow(QMainWindow):
             self._set_btn_active(b, k == stage)
 
         if self._current_pid and stage in ("script", "page", "drawing", "problems", "finished"):
-            snap = self.app.snapshot(self._current_pid)
+            snap = snap or self.app.snapshot(self._current_pid)
             self._stage_badge.setText(f"{snap['project'].get('brief', {}).get('title', self._current_pid)}")
             if stage == "script":
                 self._story_page.load_project(snap)
@@ -641,8 +736,8 @@ class StudioMainWindow(QMainWindow):
                 self._problems_page.load_project(self._current_pid)
             elif stage == "finished":
                 self._finished_page.load_project(self._current_pid, snap)
-        elif self._prompt_page._board_pid:
-            snap = self.app.snapshot(self._prompt_page._board_pid)
+        elif stage == "prompt" and self._prompt_page._board_pid:
+            snap = snap or self.app.snapshot(self._prompt_page._board_pid)
             self._stage_badge.setText(f"{snap['project'].get('brief', {}).get('title', self._prompt_page._board_pid)}")
         else:
             self._stage_badge.setText("")
@@ -680,12 +775,7 @@ class StudioMainWindow(QMainWindow):
 
     def open_characters(self) -> None:
         dlg = CharacterLibraryDialog(self.app, self)
-        dlg.characters_updated.connect(
-            lambda: self._prompt_page.load_session(
-                self._prompt_page._session_pid,
-                board=bool(self._prompt_page._board_pid),
-            )
-        )
+        dlg.characters_updated.connect(self._prompt_page.update_characters)
         dlg.job_started.connect(self._on_job_started)
         dlg.exec()
 

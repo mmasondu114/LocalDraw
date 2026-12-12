@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -94,6 +94,16 @@ class _GrowingTextEdit(QPlainTextEdit):
     def sizeHint(self) -> QSize:  # noqa: N802 (Qt API)
         hint = super().sizeHint()
         return QSize(hint.width(), self.minimumHeight() or hint.height())
+
+
+def _bind_picker(search: QLineEdit, results: QListWidget, pick) -> None:
+    def pick_only_match():
+        if search.text().strip() and results.count() == 1 and results.item(0).data(Qt.ItemDataRole.UserRole):
+            pick(results.item(0))
+
+    results.itemClicked.connect(pick)
+    search.returnPressed.connect(pick_only_match)
+    search.setToolTip("只有一个匹配结果时，按回车直接添加")
 
 
 class _GrowingList(QListWidget):
@@ -225,17 +235,21 @@ class _SelectedLoraRow(QFrame):
         orow = QHBoxLayout()
         orow.addWidget(QLabel("归属"))
         self.owner_combo = QComboBox()
-        self.owner_combo.addItem("全图风格", "")
-        cur_owner = str(self.label_info.get("character_id") or "")
-        for c in characters:
-            self.owner_combo.addItem(f"角色 · {c['name']}", c["id"])
-        idx = self.owner_combo.findData(cur_owner)
-        self.owner_combo.setCurrentIndex(max(0, idx))
+        self.set_characters(characters)
         self.owner_combo.currentIndexChanged.connect(self._save_meta)
         orow.addWidget(self.owner_combo, 1)
         dl.addLayout(orow)
 
         lay.addWidget(self._details)
+
+    def set_characters(self, characters: list[dict]) -> None:
+        with QSignalBlocker(self.owner_combo):
+            self.owner_combo.clear()
+            self.owner_combo.addItem("全图风格", "")
+            for c in characters:
+                self.owner_combo.addItem(f"角色 · {c['name']}", c["id"])
+            owner = str(self.label_info.get("character_id") or "")
+            self.owner_combo.setCurrentIndex(max(0, self.owner_combo.findData(owner)))
 
     def set_favorite(self, favorite: bool) -> None:
         self._favorite = bool(favorite)
@@ -274,10 +288,8 @@ class _SelectedCharacterRow(QFrame):
     changed = Signal()
     removed = Signal(str)
 
-    def __init__(self, card: dict, image_path: Path | None, prompt_text: str, parent: QWidget | None = None):
+    def __init__(self, card: dict, app: StudioApp, prompt_text: str | None, parent: QWidget | None = None):
         super().__init__(parent)
-        self.card = card
-        self.default_prompt = default_visual_prompt(card.get("profile") or {}) or card.get("name", "")
         self.setObjectName("SubCard")
 
         lay = QVBoxLayout(self)
@@ -285,7 +297,7 @@ class _SelectedCharacterRow(QFrame):
         lay.setSpacing(4)
 
         top = QHBoxLayout()
-        self.check = QCheckBox(card.get("name", ""))
+        self.check = QCheckBox()
         self.check.setChecked(True)
         self.check.setStyleSheet("font-weight: 600;")
         self.check.toggled.connect(lambda c: None if c else self.removed.emit(card["id"]))
@@ -303,17 +315,11 @@ class _SelectedCharacterRow(QFrame):
         dl = QHBoxLayout(self._detail)
         dl.setContentsMargins(0, 4, 0, 0)
         dl.setSpacing(6)
-        if image_path and image_path.is_file():
-            thumb = QLabel()
-            thumb.setFixedSize(52, 72)
-            thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            image_cache().request_thumbnail(
-                image_path,
-                52,
-                72,
-                lambda _p, pm, lbl=thumb: lbl.setPixmap(pm) if not pm.isNull() else None,
-            )
-            dl.addWidget(thumb, 0, Qt.AlignmentFlag.AlignTop)
+        self.thumb = QLabel()
+        self.thumb.setFixedSize(52, 72)
+        self.thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        dl.addWidget(self.thumb, 0, Qt.AlignmentFlag.AlignTop)
+        self.set_card(card, app)
 
         right = QVBoxLayout()
         self.prompt_edit = QPlainTextEdit(prompt_text if prompt_text is not None else self.default_prompt)
@@ -326,6 +332,25 @@ class _SelectedCharacterRow(QFrame):
         right.addWidget(reset_btn, 0, Qt.AlignmentFlag.AlignRight)
         dl.addLayout(right, 1)
         lay.addWidget(self._detail)
+
+    def set_card(self, card: dict, app: StudioApp) -> None:
+        self.card = card
+        self.check.setText(card["name"])
+        self.default_prompt = default_visual_prompt(card.get("profile") or {}) or card["name"]
+        self.thumb.hide()
+        if not card.get("image_id"):
+            return
+        try:
+            path = app.character_image_path(card["image_id"])
+        except (ValueError, OSError):
+            return
+
+        def show_thumb(_, pm):
+            if self.card is card and not pm.isNull():
+                self.thumb.setPixmap(pm)
+                self.thumb.show()
+
+        image_cache().request_thumbnail(path, 52, 72, show_thumb, sync_below_bytes=0)
 
 
 class _ThumbCard(QPushButton):
@@ -372,15 +397,22 @@ class _ThumbCard(QPushButton):
         self._cap_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         lay.addWidget(self._cap_lbl)
 
-        if path and path.is_file():
-            image_cache().request_thumbnail(path, 60, 58, self._apply_thumb)
-        else:
-            self._img_lbl.setText("缺失")
+        self._thumb_requested = False
+
+    def paintEvent(self, event) -> None:
+        # A scroll area only paints visible cards. Don't decode the whole album on entry.
+        if not self._thumb_requested:
+            self._thumb_requested = True
+            image_cache().request_thumbnail(self._path, 60, 58, self._apply_thumb, sync_below_bytes=0)
+        super().paintEvent(event)
 
     def _apply_thumb(self, path: Path, pm: QPixmap) -> None:
-        if path != self._path or pm.isNull():
+        if path != self._path:
             return
-        self._img_lbl.setPixmap(pm)
+        if pm.isNull():
+            self._img_lbl.setText("缺失")
+        else:
+            self._img_lbl.setPixmap(pm)
 
     def set_selected(self, selected: bool) -> None:
         if self._selected == selected:
@@ -441,7 +473,6 @@ class PromptStudioPage(QWidget):
         self.app = app
         self._board_pid: str | None = None
         self._session_pid: str | None = None
-        self._project_snap: dict | None = None
         self._drawing_opts: dict = {}
         self._characters_all: list[dict] = []
         self._char_by_id: dict[str, dict] = {}
@@ -773,7 +804,7 @@ class PromptStudioPage(QWidget):
         wdl.addWidget(self._wd_preview)
 
         wb = QHBoxLayout()
-        gen_wd = QPushButton("抽一组")
+        gen_wd = self._wd_generate = QPushButton("抽一组")
         gen_wd.setProperty("compact", True)
         gen_wd.setProperty("primary", True)
         gen_wd.clicked.connect(self._run_wardrobe_preview)
@@ -1000,7 +1031,7 @@ class PromptStudioPage(QWidget):
         self._lora_results.setMinimumWidth(0)
         self._lora_results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._lora_results.setMinimumHeight(140)
-        self._lora_results.itemClicked.connect(self._on_pick_lora)
+        _bind_picker(self._lora_search, self._lora_results, self._on_pick_lora)
         attach_lora_star_delegate(self._lora_results, self._toggle_favorite_lora)
         il.addWidget(self._lora_results, 3)
 
@@ -1047,7 +1078,7 @@ class PromptStudioPage(QWidget):
         self._char_results.setMinimumWidth(0)
         self._char_results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._char_results.setMinimumHeight(120)
-        self._char_results.itemClicked.connect(self._on_pick_character)
+        _bind_picker(self._char_search, self._char_results, self._on_pick_character)
         il.addWidget(self._char_results, 2)
         return pane
 
@@ -1212,7 +1243,7 @@ class PromptStudioPage(QWidget):
         self._sp_lora_results.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self._sp_lora_results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._sp_lora_results.setMaximumHeight(110)
-        self._sp_lora_results.itemClicked.connect(self._on_pick_sp_lora)
+        _bind_picker(self._sp_lora_search, self._sp_lora_results, self._on_pick_sp_lora)
         attach_lora_star_delegate(self._sp_lora_results, self._toggle_favorite_lora)
         sll.addWidget(self._sp_lora_search)
         sll.addWidget(self._sp_lora_results)
@@ -1519,13 +1550,26 @@ class PromptStudioPage(QWidget):
 
     # ==================== DATA LOADING ====================
 
-    def _draft_key(self) -> str:
-        pid = self._session_pid
+    @staticmethod
+    def _draft_key(pid: str | None) -> str:
         return pid if pid and not pid.startswith("tmp-") and pid != PROMPT_WORKSPACE_ID else "new"
 
-    def load_session(self, pid: str | None = None, *, board: bool = False) -> bool:
+    def load_session(
+        self, pid: str | None = None, *, board: bool = False, prepared: dict | None = None,
+    ) -> bool:
         if not self.flush_draft():
             return False
+        if prepared is None:
+            prepared = {
+                "options": self.app.drawing_options(),
+                "characters": self.app.characters_data(compact=True),
+                "project": self.app.snapshot(pid)["project"] if pid else {},
+            }
+        project = prepared["project"]
+        saved = self.app.ui_state.prompt_draft(self._draft_key(pid))
+        if not saved and project.get("quick_sample"):
+            saved = project.get("prompt_input") or {}
+        count = int(saved.get("count") or 2)
         self._cleared_backup = self._before_translate = None
         self._undo_clear_btn.hide()
         self._undo_tr_btn.hide()
@@ -1542,9 +1586,8 @@ class PromptStudioPage(QWidget):
 
         self._loading_ui = True
         try:
-            self._drawing_opts = self.app.drawing_options()
-            char_payload = self.app.characters_data(compact=True)
-            self._characters_all = char_payload.get("characters") or []
+            self._drawing_opts = prepared["options"]
+            self._characters_all = prepared["characters"].get("characters") or []
             self._char_by_id = {c["id"]: c for c in self._characters_all}
 
             # Populate models
@@ -1557,16 +1600,10 @@ class PromptStudioPage(QWidget):
                 self.model_combo.addItem(lbl, name)
             self.model_combo.blockSignals(False)
 
-            # Populate wardrobe
-            self._load_wardrobe_catalog()
-
-            # Load board panels if board mode
-            self._project_snap = self.app.snapshot(pid) if pid else None
-            if board and self._project_snap:
-                proj = self._project_snap["project"]
+            if board and project:
                 self._board_panel.blockSignals(True)
                 self._board_panel.clear()
-                for page in sorted(proj.get("pages", {}).values(), key=lambda x: x["number"]):
+                for page in sorted(project.get("pages", {}).values(), key=lambda x: x["number"]):
                     for panel in page.get("panels", []):
                         self._board_panel.addItem(
                             f"{panel['id']} · {panel.get('aspect_ratio', '3:2')}",
@@ -1576,11 +1613,6 @@ class PromptStudioPage(QWidget):
                 cur_panel = self._board_panel.currentData()
                 if isinstance(cur_panel, dict):
                     self._board_hint.setText(cur_panel.get("drawing_description") or cur_panel.get("main_instant") or "")
-
-            # Restore saved draft or project prompt_input
-            saved = self.app.ui_state.prompt_draft(self._draft_key())
-            if not saved and self._project_snap and self._project_snap["project"].get("quick_sample"):
-                saved = self._project_snap["project"].get("prompt_input") or {}
 
             self.positive.setPlainText(str(saved.get("text") or ""))
             self.negative.setPlainText(str(saved.get("negative") or ""))
@@ -1593,7 +1625,7 @@ class PromptStudioPage(QWidget):
             idx = self.model_combo.findData(default_cp)
             if idx >= 0:
                 self.model_combo.setCurrentIndex(idx)
-            self.count_spin.setValue(int(saved.get("count") or 2))
+            self.count_spin.setValue(count)
             self.seed_edit.setText(str(saved["seed"]) if saved.get("seed") is not None else "")
             self.size_widget.apply(saved)
             self.matte_chk.setChecked(bool(saved.get("delta_matte_skin", True)))
@@ -1625,29 +1657,42 @@ class PromptStudioPage(QWidget):
                 f = str(l.get("file") or "").replace("\\", "/")
                 if f in available_loras:
                     self._add_selected_lora(f, weight=l.get("weight"), insert_trigger=False)
+            self._on_model_changed()
         finally:
             self._loading_ui = False
 
-        self._on_model_changed()
+        self._draft_btn.setText("自动保存")
+        self._refresh_preview()
         self._refresh_char_search_list()
-        self.refresh_gallery()
+        self.refresh_gallery(state=prepared.get("images"))
         return True
 
     def _load_wardrobe_catalog(self) -> None:
-        if self._wd_style.count() > 0:
+        if self._wd_style.count() or not self._wd_generate.isEnabled():
             return
-        try:
-            cat = self.app.wardrobe_catalog()
-            self._wd_chars_all = cat.get("characters") or []
-            self._wd_style.clear()
-            for s in cat.get("styles") or ["不限"]:
-                self._wd_style.addItem(s, s)
-            self._wd_level.clear()
-            for k, lbl in (cat.get("levels") or {"sfw": "常规"}).items():
-                self._wd_level.addItem(lbl, k)
-            self._filter_wardrobe_chars()
-        except Exception:
-            self._wd_chars_all = []
+        self._wd_generate.setText("加载中…")
+        self._wd_generate.setEnabled(False)
+        self._wd_preview.setPlaceholderText("正在加载衣装…")
+        run_async(self.app.wardrobe_catalog, self._wardrobe_ready, self._wardrobe_failed)
+
+    @Slot(object)
+    def _wardrobe_ready(self, cat: dict) -> None:
+        self._wd_chars_all = cat.get("characters") or []
+        for style in cat.get("styles") or ["不限"]:
+            self._wd_style.addItem(style, style)
+        for k, lbl in (cat.get("levels") or {"sfw": "常规"}).items():
+            self._wd_level.addItem(lbl, k)
+        self._filter_wardrobe_chars()
+        self._wd_generate.setText("抽一组")
+        self._wd_generate.setEnabled(True)
+        self._wd_preview.setPlaceholderText("衣装预览")
+
+    @Slot(str)
+    def _wardrobe_failed(self, error: str) -> None:
+        self._wd_generate.setEnabled(True)
+        self._wd_generate.setText("重试")
+        self._wd_preview.setPlaceholderText("衣装加载失败，请重试")
+        self.notify_requested.emit(f"衣装加载失败：{error}", True)
 
     def _filter_wardrobe_chars(self) -> None:
         q = self._wd_char_search.text().strip().lower()
@@ -1738,38 +1783,33 @@ class PromptStudioPage(QWidget):
             self._refresh_sp_lora_results()
 
     def _refresh_lora_search_list(self) -> None:
-        cp = self._current_checkpoint()
+        self._fill_lora_results(self._lora_results, self._current_checkpoint(), self._lora_search.text(), self._selected_loras)
+
+    def _fill_lora_results(self, results: QListWidget, cp: str, query: str, selected: dict) -> None:
         insp = self._drawing_opts.get("lora_inspection") or {}
-        q = self._lora_search.text().strip()
-        family_loras = self._family_loras_for(cp)
-        label_map = lora_disambiguated_names(family_loras)
+        labels = self._lora_label_map_for(cp)
         favs = self.app.ui_state.favorite_loras()
         fav_set = set(favs)
-
         matches = [
-            f
-            for f in family_loras
-            if f not in self._selected_loras and lora_matches_search(f, insp.get(f) or {}, q)
+            f for f in labels
+            if f not in selected and lora_matches_search(f, insp.get(f), query)
         ]
-        matches = sort_loras_favorites_first(matches, favs)
-
         plus_ic = studio_icon("plus", tokens()["muted"], 13)
-        self._lora_results.setUpdatesEnabled(False)
+        results.setUpdatesEnabled(False)
         try:
-            self._lora_results.clear()
-            for f in matches:
-                it = QListWidgetItem(plus_ic, label_map.get(f, lora_choice_name(f)))
+            results.clear()
+            for f in sort_loras_favorites_first(matches, favs):
+                it = QListWidgetItem(plus_ic, labels[f])
                 it.setData(Qt.ItemDataRole.UserRole, f)
                 it.setData(ROLE_LORA_FAV, f in fav_set)
                 it.setToolTip(f)
-                self._lora_results.addItem(it)
-
-            if not matches:
+                results.addItem(it)
+            if not matches and results is self._lora_results:
                 it = QListWidgetItem("无匹配 LoRA")
                 it.setFlags(Qt.ItemFlag.NoItemFlags)
-                self._lora_results.addItem(it)
+                results.addItem(it)
         finally:
-            self._lora_results.setUpdatesEnabled(True)
+            results.setUpdatesEnabled(True)
 
     def _on_pick_lora(self, item: QListWidgetItem) -> None:
         file = item.data(Qt.ItemDataRole.UserRole)
@@ -1824,7 +1864,8 @@ class PromptStudioPage(QWidget):
         remembered = self.app.ui_state.lora_weights().get(file)
         w = weight if weight is not None else (remembered if remembered is not None else info.get("weight", 0.7))
         family_loras = self._family_loras_for(self._current_checkpoint())
-        same_base = sum(1 for x in family_loras if lora_choice_name(x) == lora_choice_name(file)) > 1
+        name = lora_choice_name(file)
+        same_base = any(x != file and lora_choice_name(x) == name for x in family_loras)
         row = _SelectedLoraRow(
             file,
             float(w),
@@ -1907,6 +1948,20 @@ class PromptStudioPage(QWidget):
         elif not silent:
             self.notify_requested.emit("正向提示词正文中已包含该触发词", False)
 
+    def update_characters(self, cards: list[dict]) -> None:
+        if not self._drawing_opts:
+            return
+        self._characters_all = cards
+        self._char_by_id = {c["id"]: c for c in cards}
+        for row in self._selected_loras.values():
+            row.set_characters(cards)
+        for cid, row in self._selected_chars.items():
+            card = self._char_by_id.get(cid)
+            if card:
+                row.set_card(card, self.app)
+        self._refresh_char_search_list()
+        self._refresh_preview()
+
     def _refresh_char_search_list(self) -> None:
         q = self._char_search.text().strip()
         matches = [c for c in self._characters_all if c["id"] not in self._selected_chars and character_matches_search(c, q)]
@@ -1941,13 +1996,7 @@ class PromptStudioPage(QWidget):
         cid = card["id"]
         if cid in self._selected_chars:
             return
-        img_path = None
-        if card.get("image_id"):
-            try:
-                img_path = self.app.character_image_path(card["image_id"])
-            except Exception:
-                img_path = None
-        row = _SelectedCharacterRow(card, img_path, prompt_text)
+        row = _SelectedCharacterRow(card, self.app, prompt_text)
         row.changed.connect(self._on_input_changed)
         row.removed.connect(self._remove_selected_character)
         self._selected_chars[cid] = row
@@ -1993,7 +2042,9 @@ class PromptStudioPage(QWidget):
     # ==================== PROMPT EDITING & SUBMISSION ====================
 
     def _on_mode_tab_changed(self, idx: int) -> None:
-        if idx == 1:
+        if idx == 2:
+            self._load_wardrobe_catalog()
+        elif idx == 1:
             if self._json_dirty:
                 self._json_err.setText("保留了未同步的 JSON，点击「同步到正负面」可应用。")
                 return
@@ -2026,6 +2077,9 @@ class PromptStudioPage(QWidget):
             return False
 
     def _run_wardrobe_preview(self) -> None:
+        if not self._wd_style.count():
+            self._load_wardrobe_catalog()
+            return
         seed_txt = self._wd_seed.text().strip()
         seed = int(seed_txt) if seed_txt.isdigit() else None
         try:
@@ -2184,7 +2238,7 @@ class PromptStudioPage(QWidget):
         if self._json_dirty:
             draft["json_draft"] = self._json_edit.toPlainText()
         try:
-            self.app.ui_state.save_prompt_draft(self._draft_key(), draft)
+            self.app.ui_state.save_prompt_draft(self._draft_key(self._session_pid), draft)
         except (OSError, ValueError) as exc:
             self._draft_pending = True
             self._draft_btn.setText("未保存 · 重试")
@@ -2384,7 +2438,6 @@ class PromptStudioPage(QWidget):
             if new_pid != self._session_pid:
                 self._active_gallery_idx = 0
             self._session_pid = new_pid
-            self._project_snap = res.get("snapshot")
         jid = res["job"] if isinstance(res.get("job"), str) else (res.get("job") or {}).get("id", "")
         self.notify_requested.emit("已开始生成", False)
         if jid:
@@ -2534,13 +2587,14 @@ class PromptStudioPage(QWidget):
             return None
         return next((e for e in self._gallery_entries if e["base"]["id"] == self._sp_state["base_id"]), None)
 
-    def refresh_gallery(self, *, live_update: bool = False) -> None:
+    def refresh_gallery(self, *, live_update: bool = False, state: dict | None = None) -> None:
         pid = self._board_pid or self._session_pid
-        try:
-            state = (self.app.images_state(pid).get("images") or {}) if pid else {}
-        except Exception as exc:
-            self.notify_requested.emit(f"画廊读取失败，请稍后重试：{exc}", True)
-            state = {}
+        if state is None:
+            try:
+                state = (self.app.images_state(pid).get("images") or {}) if pid else {}
+            except Exception as exc:
+                self.notify_requested.emit(f"画廊读取失败，请稍后重试：{exc}", True)
+                state = {}
 
         prev_active_base_id = (
             self._gallery_entries[self._active_gallery_idx]["base"]["id"]
@@ -3483,32 +3537,10 @@ class PromptStudioPage(QWidget):
         self._update_sp_final_preview()
 
     def _refresh_sp_lora_results(self) -> None:
-        cp = str(self._sp_model.currentData() or "")
-        insp = self._drawing_opts.get("lora_inspection") or {}
-        q = self._sp_lora_search.text().strip()
-        family_loras = self._family_loras_for(cp)
-        label_map = lora_disambiguated_names(family_loras)
-        favs = self.app.ui_state.favorite_loras()
-        fav_set = set(favs)
-        matches = [
-            f
-            for f in family_loras
-            if f not in self._sp_selected_loras and lora_matches_search(f, insp.get(f) or {}, q)
-        ]
-        matches = sort_loras_favorites_first(matches, favs)
-
-        self._sp_lora_results.setUpdatesEnabled(False)
-        try:
-            self._sp_lora_results.clear()
-            plus_ic = studio_icon("plus", tokens()["muted"], 13)
-            for f in matches:
-                it = QListWidgetItem(plus_ic, label_map.get(f, lora_choice_name(f)))
-                it.setData(Qt.ItemDataRole.UserRole, f)
-                it.setData(ROLE_LORA_FAV, f in fav_set)
-                it.setToolTip(f)
-                self._sp_lora_results.addItem(it)
-        finally:
-            self._sp_lora_results.setUpdatesEnabled(True)
+        self._fill_lora_results(
+            self._sp_lora_results, str(self._sp_model.currentData() or ""),
+            self._sp_lora_search.text(), self._sp_selected_loras,
+        )
 
     def _on_pick_sp_lora(self, item: QListWidgetItem) -> None:
         f = item.data(Qt.ItemDataRole.UserRole)

@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..characters import DETAILS
 from .icons import studio_icon
 from .scaling import APPLIED as SCALE_APPLIED
 from .scaling import SCALE_CHOICES, auto_scale
@@ -437,7 +438,7 @@ class UpdateDialog(QDialog):
 
 
 class CharacterLibraryDialog(QDialog):
-    characters_updated = Signal()
+    characters_updated = Signal(object)
     job_started = Signal(str)
 
     def __init__(self, app: StudioApp, parent: QWidget | None = None):
@@ -511,7 +512,7 @@ class CharacterLibraryDialog(QDialog):
         self._reload()
 
     def _reload(self) -> None:
-        self._cards = self.app.characters_data(compact=True).get("characters") or []
+        self._cards = self.app.characters_data(compact=False).get("characters") or []
         self._filter_list()
 
     def _filter_list(self) -> None:
@@ -519,15 +520,16 @@ class CharacterLibraryDialog(QDialog):
         self._list.setUpdatesEnabled(False)
         try:
             self._list.clear()
-            for c in self._cards:
+            for index, c in enumerate(self._cards):
                 if character_matches_search(c, q):
                     it = QListWidgetItem(c["name"])
-                    it.setData(Qt.ItemDataRole.UserRole, c)
+                    it.setData(Qt.ItemDataRole.UserRole, index)
                     self._list.addItem(it)
         finally:
             self._list.setUpdatesEnabled(True)
 
     def _new_character(self) -> None:
+        self._list.setCurrentRow(-1)
         self._current = None
         self._uploaded_image_id = None
         self._name_edit.setReadOnly(False)
@@ -542,16 +544,14 @@ class CharacterLibraryDialog(QDialog):
     def _on_select(self, cur: QListWidgetItem | None, _prev) -> None:
         if not cur:
             return
-        card = cur.data(Qt.ItemDataRole.UserRole)
-        if not card:
-            return
+        card = self._cards[cur.data(Qt.ItemDataRole.UserRole)]
         self._current = card
         self._uploaded_image_id = card.get("image_id")
         self._name_edit.setText(card.get("name", ""))
         self._name_edit.setReadOnly(True)
         prof = card.get("profile") or {}
         lines = []
-        for k in ("identity", "face", "hair", "eyes", "body", "clothing", "accessories", "palette", "marks", "personality", "voice", "background"):
+        for k in DETAILS:
             v = prof.get(k)
             if v is not None and v != "":
                 lines.append(f"## {k}\n{v}")
@@ -573,11 +573,11 @@ class CharacterLibraryDialog(QDialog):
         path, _ = QFileDialog.getOpenFileName(self, "选择角色参考图", "", "图片 (*.png *.jpg *.jpeg *.webp)")
         if not path:
             return
-        raw = Path(path).read_bytes()
-        ext = Path(path).suffix.lower().lstrip(".") or "png"
-        mime = "jpeg" if ext == "jpg" else ext
-        data_url = f"data:image/{mime};base64," + base64.b64encode(raw).decode("ascii")
         try:
+            raw = Path(path).read_bytes()
+            ext = Path(path).suffix.lower().lstrip(".") or "png"
+            mime = "jpeg" if ext == "jpg" else ext
+            data_url = f"data:image/{mime};base64," + base64.b64encode(raw).decode("ascii")
             res = self.app.action({"action": "character_upload", "data_url": data_url})
             self._uploaded_image_id = res["image_id"]
             pm = QPixmap(path).scaled(152, 202, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
@@ -601,7 +601,7 @@ class CharacterLibraryDialog(QDialog):
                 buf.append(line)
         if cur_k:
             base[cur_k] = "\n".join(buf).strip()
-        for k in ("identity", "face", "hair", "eyes", "body", "clothing", "accessories", "palette", "marks", "personality", "voice", "motivation", "background", "relationships", "constraints"):
+        for k in DETAILS:
             base.setdefault(k, "unknown")
         base.setdefault("observed", [])
         base.setdefault("suggested", [])
@@ -614,7 +614,7 @@ class CharacterLibraryDialog(QDialog):
             self._msg.setText("请填写角色名称")
             return
         try:
-            self.app.action({
+            self._current = self.app.action({
                 "action": "character_save",
                 "name": name,
                 "profile": self._parse_profile(),
@@ -622,9 +622,10 @@ class CharacterLibraryDialog(QDialog):
                 "image_id": self._uploaded_image_id,
                 "base_revision": (self._current or {}).get("revision", 0),
             })
+            self._name_edit.setReadOnly(True)
             self._msg.setText(f"已保存角色：{name}")
             self._reload()
-            self.characters_updated.emit()
+            self.characters_updated.emit(self._cards)
         except Exception as exc:
             self._msg.setText(str(exc))
 

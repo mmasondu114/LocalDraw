@@ -128,6 +128,53 @@ class NativePySide6UITests(unittest.TestCase):
         repo = Repository(Path(tmp_dir) / "projects")
         return StudioApp(repo=repo, keep_alive_comfy=True)
 
+    def test_prompt_card_loads_off_thread_and_ignores_cancelled_result(self):
+        from threading import Event, get_ident
+        from PySide6.QtCore import QThreadPool, Qt
+        from PySide6.QtTest import QTest
+        from comic_workflow.qt_app.main_window import StudioMainWindow
+
+        app = Mock()
+        app.repo.listing.return_value = []
+        app.repo.has_prompt_workspace.return_value = False
+        app.creative_drafts.return_value = []
+        app.status.return_value = {}
+        app.has_active_work.return_value = False
+        app.characters_data.return_value = {}
+        app.ui_state.prompt_draft.return_value = {}
+        app.ui_state.favorite_loras.return_value = []
+        started, release = Event(), Event()
+        threads = []
+
+        def slow_options():
+            threads.append(get_ident())
+            started.set()
+            release.wait(3)
+            return {}
+
+        app.drawing_options.side_effect = slow_options
+        win = StudioMainWindow(app)
+        win.show()
+        try:
+            QTest.mouseClick(win._home._badges[0], Qt.MouseButton.LeftButton)
+            self.assertTrue(started.wait(2))
+            self.assertNotIn(get_ident(), threads)
+            self.assertTrue(win._back_btn.isVisible())
+            win._back_btn.click()
+            release.set()
+            self.assertTrue(QThreadPool.globalInstance().waitForDone(3000))
+            self.qt_app.processEvents()
+            self.assertTrue(win._home.isVisible())
+            win._home._cards[0].action.click()
+            self.assertTrue(QThreadPool.globalInstance().waitForDone(3000))
+            self.qt_app.processEvents()
+            self.assertTrue(win._prompt_page.isVisible())
+            app.wardrobe_catalog.assert_not_called()
+            app.ui_state.save_prompt_draft.assert_not_called()
+        finally:
+            release.set()
+            win.close()
+
     def test_main_window_home_prompt_lora_search_and_second_pass(self):
         from comic_workflow.qt_app.main_window import StudioMainWindow
         from comic_workflow.qt_app.theme import apply_theme

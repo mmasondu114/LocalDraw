@@ -169,6 +169,7 @@ class Repository:
                     "version": p["version"],
                     "hash": e.digest(p),
                     "quick_sample": bool(p.get("quick_sample")),
+                    "prompt_board": bool(p.get("prompt_board")),
                     "provenance": p.get("provenance", "未标记来源"),
                     "pages": len(p["pages"]),
                 }
