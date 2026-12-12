@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QSignalBlocker, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -88,6 +88,8 @@ _SP_SCHEDULERS = ["beta", "simple", "sgm_uniform", "karras", "kl_optimal", "norm
 
 class _GrowingTextEdit(QPlainTextEdit):
     """Prefers its minimum height, so 1080p never scrolls while tall screens grow it via layout stretch."""
+
+    last_text = ""
 
     def sizeHint(self) -> QSize:  # noqa: N802 (Qt API)
         hint = super().sizeHint()
@@ -337,11 +339,14 @@ class _ThumbCard(QPushButton):
         caption: str,
         tooltip: str,
         *,
-        selected: bool = False,
-        applied: bool = False,
-        parent: QWidget | None = None,
+        scroll: QScrollArea,
+        selected: bool,
+        applied: bool,
     ):
-        super().__init__(parent)
+        super().__init__(scroll.widget())
+        self._bar = scroll.horizontalScrollBar()
+        self._drag_origin: tuple[int, int] | None = None
+        self._dragging = False
         self._path = path
         self._selected = selected
         self.setFixedSize(70, 84)
@@ -385,6 +390,34 @@ class _ThumbCard(QPushButton):
         self.style().unpolish(self)
         self.style().polish(self)
 
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_origin = (event.globalPosition().toPoint().x(), self._bar.value())
+            self._dragging = False
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag_origin and event.buttons() & Qt.MouseButton.LeftButton and self._bar.maximum():
+            x, start = self._drag_origin
+            dx = event.globalPosition().toPoint().x() - x
+            if self._dragging or abs(dx) >= QApplication.startDragDistance():
+                self._dragging = True
+                self.setDown(False)
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+                self._bar.setValue(start - dx)
+                return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_origin = None
+            if self._dragging:
+                self._dragging = False
+                self.setCursor(Qt.CursorShape.PointingHandCursor)
+                event.accept()
+                return
+        super().mouseReleaseEvent(event)
+
     def mouseDoubleClickEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self.double_clicked.emit()
@@ -418,9 +451,11 @@ class PromptStudioPage(QWidget):
         self._sp_selected_loras: dict[str, float] = {}
         self._sp_auto_inserted_triggers: dict[str, str] = {}
         self._gallery_entries: list[dict] = []  # [{base, variants, applied_id, active, active_id, path}]
-        self._known_base_ids: set[str] = set()
         self._board_selections: dict[str, dict] = {}
-        self._thumb_sig: tuple | None = None
+        self._thumb_source: list[dict] | None = None
+        self._prefetch_timer = QTimer(self)
+        self._prefetch_timer.setSingleShot(True)
+        self._prefetch_timer.timeout.connect(lambda: image_cache().prefetch(self._prefetch_paths))
         self._thumb_cards: list[tuple[str, _ThumbCard]] = []
         self._active_gallery_idx = 0
         self._sp_state: dict | None = None
@@ -437,6 +472,10 @@ class PromptStudioPage(QWidget):
         self._draft_timer.setSingleShot(True)
         self._draft_timer.setInterval(450)
         self._draft_timer.timeout.connect(self._save_draft)
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.setInterval(90)
+        self._preview_timer.timeout.connect(self._refresh_preview)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -556,12 +595,16 @@ class PromptStudioPage(QWidget):
         self._undo_clear_btn.setProperty("compact", True)
         self._undo_clear_btn.setVisible(False)
         self._undo_clear_btn.clicked.connect(self._undo_clear)
-        self._draft_lbl = QLabel("自动保存")
-        self._draft_lbl.setObjectName("Caption")
+        self._draft_btn = QPushButton("自动保存")
+        self._draft_btn.setProperty("ghost", True)
+        self._draft_btn.setProperty("compact", True)
+        self._draft_btn.setToolTip("立即保存提示词和绘图参数（Ctrl+S）")
+        self._draft_btn.clicked.connect(self._save_draft)
+        QShortcut(QKeySequence.StandardKey.Save, self._draft_btn, self._draft_btn.click)
         top.addWidget(clear_btn)
         top.addWidget(self._undo_clear_btn)
         top.addStretch(1)
-        top.addWidget(self._draft_lbl)
+        top.addWidget(self._draft_btn)
         outer.addLayout(top)
 
         # Scrollable form area
@@ -638,7 +681,7 @@ class PromptStudioPage(QWidget):
         self.positive = _GrowingTextEdit()
         self.positive.setPlaceholderText("输入画面描述（Ctrl+Enter 生成）…")
         self.positive.setMinimumHeight(120)
-        self.positive.textChanged.connect(self._on_input_changed)
+        self.positive.textChanged.connect(self._on_prompt_text_changed)
         pnl.addWidget(self.positive, 3)
 
         nh = QHBoxLayout()
@@ -657,7 +700,7 @@ class PromptStudioPage(QWidget):
         self.negative.setPlaceholderText("可留空")
         self.negative.setMinimumHeight(60)
         self.negative.setMaximumHeight(200)
-        self.negative.textChanged.connect(self._on_input_changed)
+        self.negative.textChanged.connect(self._on_prompt_text_changed)
         pnl.addWidget(self.negative, 1)
         self._mode_stack.addWidget(t_pn)
 
@@ -679,7 +722,9 @@ class PromptStudioPage(QWidget):
         jbar.addWidget(sync_js)
         jbar.addStretch(1)
         jsl.addLayout(jbar)
+        self._json_dirty = False
         self._json_edit = _GrowingTextEdit()
+        self._json_edit.textChanged.connect(self._on_prompt_text_changed)
         self._json_edit.setMinimumHeight(180)
         self._json_edit.setStyleSheet('font-family: "Consolas", monospace;')
         jsl.addWidget(self._json_edit)
@@ -702,6 +747,7 @@ class PromptStudioPage(QWidget):
         self._wd_level = QComboBox()
         self._wd_char_search = QLineEdit()
         self._wd_char_search.setPlaceholderText("筛选角色…")
+        self._wd_char_search.setClearButtonEnabled(True)
         self._wd_char_search.textChanged.connect(self._filter_wardrobe_chars)
         self._wd_char = QComboBox()
         self._wd_seed = QLineEdit()
@@ -777,7 +823,6 @@ class PromptStudioPage(QWidget):
         self.model_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.model_combo.currentIndexChanged.connect(self._on_model_changed)
         self._dm_loaded_cp: str | None = None
-        self._dm_running: bool = False
         self._dm_busy: bool = False
         self._inline_preload_btn = QPushButton("预加载")
         self._inline_preload_btn.setProperty("ghost", True)
@@ -802,12 +847,12 @@ class PromptStudioPage(QWidget):
         self.count_spin.setSuffix(" 张")
         self.count_spin.setMinimumWidth(92)
         self.count_spin.setMaximumWidth(104)
-        self.count_spin.valueChanged.connect(self._on_input_changed)
+        self.count_spin.valueChanged.connect(self._mark_draft_pending)
 
         self.seed_edit = QLineEdit()
         self.seed_edit.setMinimumWidth(0)
         self.seed_edit.setPlaceholderText("随机（整数递增）")
-        self.seed_edit.textChanged.connect(self._on_input_changed)
+        self.seed_edit.textChanged.connect(self._mark_draft_pending)
 
         self.task_name_edit = QLineEdit()
         self.task_name_edit.setMinimumWidth(0)
@@ -827,7 +872,7 @@ class PromptStudioPage(QWidget):
         form.addLayout(pgrid)
 
         self.size_widget = ImageSizeWidget(allow_storyboard=False)
-        self.size_widget.changed.connect(self._on_input_changed)
+        self.size_widget.changed.connect(self._mark_draft_pending)
         form.addWidget(self.size_widget)
 
         # DeltaMix v6 checkboxes
@@ -839,6 +884,8 @@ class PromptStudioPage(QWidget):
         self.matte_chk.setChecked(True)
         self.consistency_chk = QCheckBox("一致性 LoRA（Anima Edit v2）")
         self.consistency_chk.setChecked(False)
+        self.matte_chk.toggled.connect(self._mark_draft_pending)
+        self.consistency_chk.toggled.connect(self._mark_draft_pending)
         dl.addWidget(self.matte_chk)
         dl.addWidget(self.consistency_chk)
         form.addWidget(self._delta_box)
@@ -949,6 +996,7 @@ class PromptStudioPage(QWidget):
 
         self._lora_results = _GrowingList()
         self._lora_results.setUniformItemSizes(True)
+        self._lora_results.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self._lora_results.setMinimumWidth(0)
         self._lora_results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._lora_results.setMinimumHeight(140)
@@ -995,6 +1043,7 @@ class PromptStudioPage(QWidget):
 
         self._char_results = _GrowingList()
         self._char_results.setUniformItemSizes(True)
+        self._char_results.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self._char_results.setMinimumWidth(0)
         self._char_results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._char_results.setMinimumHeight(120)
@@ -1160,6 +1209,7 @@ class PromptStudioPage(QWidget):
         self._sp_lora_search.textChanged.connect(self._refresh_sp_lora_results)
         self._sp_lora_results = QListWidget()
         self._sp_lora_results.setUniformItemSizes(True)
+        self._sp_lora_results.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self._sp_lora_results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._sp_lora_results.setMaximumHeight(110)
         self._sp_lora_results.itemClicked.connect(self._on_pick_sp_lora)
@@ -1290,7 +1340,14 @@ class PromptStudioPage(QWidget):
         top.addWidget(self._copy_one_btn)
         top.addWidget(self._copy_all_btn)
         top.addWidget(self._save_as_btn)
+        self._latest_btn = QPushButton("回到最新")
+        self._latest_btn.setProperty("ghost", True)
+        self._latest_btn.setProperty("compact", True)
+        self._latest_btn.setToolTip("回到第一张并跟随新图（Alt+1）")
+        self._latest_btn.clicked.connect(lambda: self._select_gallery_index(0))
+        self._latest_btn.hide()
         top.addStretch(1)
+        top.addWidget(self._latest_btn)
         top.addWidget(self._board_layout_btn)
         top.addWidget(self._clear_imgs_btn)
         lay.addLayout(top)
@@ -1365,6 +1422,7 @@ class PromptStudioPage(QWidget):
         # Thumbnail strip
         self._thumb_scroll = QScrollArea()
         self._thumb_scroll.setFixedHeight(96)
+        self._thumb_scroll.setToolTip("拖动或滚轮横向浏览 · Alt+← / → 切换图片")
         self._thumb_scroll.setWidgetResizable(True)
         self._thumb_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._thumb_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -1382,7 +1440,7 @@ class PromptStudioPage(QWidget):
         foot = QHBoxLayout()
         foot.setSpacing(6)
         self._prev_img_btn = QPushButton()
-        self._prev_img_btn.setToolTip("上一张")
+        self._prev_img_btn.setToolTip("上一张（Alt+←）")
         self._prev_img_btn.setProperty("ghost", True)
         self._prev_img_btn.setProperty("compact", True)
         self._prev_img_btn.setFixedSize(28, 28)
@@ -1392,7 +1450,7 @@ class PromptStudioPage(QWidget):
         self._pager_lbl.setObjectName("Muted")
         self._pager_lbl.setStyleSheet('font-family: "Consolas", monospace; font-size: 13px;')
         self._next_img_btn = QPushButton()
-        self._next_img_btn.setToolTip("下一张")
+        self._next_img_btn.setToolTip("下一张（Alt+→）")
         self._next_img_btn.setProperty("ghost", True)
         self._next_img_btn.setProperty("compact", True)
         self._next_img_btn.setFixedSize(28, 28)
@@ -1443,19 +1501,21 @@ class PromptStudioPage(QWidget):
             b.style().polish(b)
         self._on_mode_tab_changed(idx)
         if changed:
-            fade_widget_in(self._mode_stack.currentWidget(), duration=150)
+            fade_widget_in(self._mode_stack.currentWidget())
 
     def _on_preview_toggled(self, shown: bool) -> None:
         self._final_preview.setVisible(shown)
         self._preview_toggle.setIcon(studio_icon("chevron-down" if shown else "chevron-right", tokens()["muted"], 13))
         if shown:
-            fade_widget_in(self._final_preview, duration=150)
+            if self._preview_timer.isActive():
+                self._refresh_preview()
+            fade_widget_in(self._final_preview)
 
     def _on_sp_prompt_toggled(self, shown: bool) -> None:
         self._sp_prompt_box.setVisible(shown)
         self._sp_prompt_toggle.setIcon(studio_icon("chevron-down" if shown else "chevron-right", tokens()["muted"], 13))
         if shown:
-            fade_widget_in(self._sp_prompt_box, duration=150)
+            fade_widget_in(self._sp_prompt_box)
 
     # ==================== DATA LOADING ====================
 
@@ -1473,9 +1533,7 @@ class PromptStudioPage(QWidget):
         self._board_pid = pid if board else None
         self._session_pid = pid
         self._active_gallery_idx = 0
-        self._known_base_ids = set()
         self._board_selections = {}
-        self._thumb_sig = None
         self._board_bar.setVisible(board)
         self._board_layout_btn.setVisible(board)
         self._clear_imgs_btn.setVisible(not board)
@@ -1526,6 +1584,9 @@ class PromptStudioPage(QWidget):
 
             self.positive.setPlainText(str(saved.get("text") or ""))
             self.negative.setPlainText(str(saved.get("negative") or ""))
+            self._json_dirty = "json_draft" in saved
+            self._json_edit.setPlainText(str(saved.get("json_draft") or ""))
+            self._sync_json_view_if_active()
             preloaded = self._drawing_opts.get("preloaded_checkpoint")
             preferred = self._drawing_opts.get("preferred_checkpoint")
             default_cp = preloaded or saved.get("checkpoint") or preferred or (self._drawing_opts.get("comfy") or {}).get("configured")
@@ -1718,9 +1779,10 @@ class PromptStudioPage(QWidget):
             self.notify_requested.emit("最多选择 5 个 LoRA", True)
             return
         self._add_selected_lora(file)
-        self._lora_search.clear()
-        self._refresh_lora_search_list()
-        self._on_input_changed()
+        if self._lora_search.text():
+            self._lora_search.clear()
+        else:
+            self._refresh_lora_search_list()
 
     def _resolve_lora_trigger(self, file: str) -> str:
         norm = str(file or "").replace("\\", "/")
@@ -1869,8 +1931,10 @@ class PromptStudioPage(QWidget):
         if not card:
             return
         self._add_selected_character(card, auto_lora=True)
-        self._char_search.clear()
-        self._refresh_char_search_list()
+        if self._char_search.text():
+            self._char_search.clear()
+        else:
+            self._refresh_char_search_list()
         self._on_input_changed()
 
     def _add_selected_character(self, card: dict, prompt_text: str | None = None, *, auto_lora: bool = True) -> None:
@@ -1930,13 +1994,18 @@ class PromptStudioPage(QWidget):
 
     def _on_mode_tab_changed(self, idx: int) -> None:
         if idx == 1:
+            if self._json_dirty:
+                self._json_err.setText("保留了未同步的 JSON，点击「同步到正负面」可应用。")
+                return
             panel_id = self._current_board_panel_id() or "P001-K01"
             obj = [{
                 "id": panel_id,
                 "visual_prompt": self.positive.toPlainText(),
                 "negative": self.negative.toPlainText(),
             }]
-            self._json_edit.setPlainText(json.dumps(obj, ensure_ascii=False, indent=2))
+            with QSignalBlocker(self._json_edit):
+                self._json_edit.setPlainText(json.dumps(obj, ensure_ascii=False, indent=2))
+            self._json_edit.last_text = self._json_edit.toPlainText()
             self._json_err.setText("")
 
     def _apply_json_to_fields(self) -> bool:
@@ -1947,6 +2016,8 @@ class PromptStudioPage(QWidget):
                 raise ValueError("JSON 需为对象或单格数组")
             self.positive.setPlainText(str(row.get("visual_prompt") or row.get("positive") or ""))
             self.negative.setPlainText(str(row.get("negative") or ""))
+            self._json_dirty = False
+            self._mark_draft_pending()
             self._json_err.setText("已同步")
             self._set_mode_tab(0)
             return True
@@ -2013,9 +2084,40 @@ class PromptStudioPage(QWidget):
         QGuiApplication.clipboard().setText(text)
         self.notify_requested.emit("已复制到剪贴板", False)
 
+    def _on_prompt_text_changed(self) -> None:
+        edit = self.sender()
+        text = edit.toPlainText()
+        # Qt also emits textChanged for uncommitted IME composition.
+        if text == edit.last_text:
+            return
+        edit.last_text = text
+        if self._loading_ui:
+            return
+        if edit is self._json_edit:
+            self._json_dirty = True
+            self._json_err.setText("尚未同步到正负面")
+        self._mark_draft_pending()
+        if edit is self.positive:
+            if edit.hasFocus():
+                self._preview_timer.start()
+            else:
+                self._refresh_preview()
+
+    def _mark_draft_pending(self) -> None:
+        if self._loading_ui:
+            return
+        self._draft_pending = True
+        self._draft_btn.setText("待保存 · Ctrl+S")
+        self._draft_timer.start()
+
     def _on_input_changed(self) -> None:
         if self._loading_ui:
             return
+        self._mark_draft_pending()
+        self._refresh_preview()
+
+    def _refresh_preview(self) -> None:
+        self._preview_timer.stop()
         pos = self.positive.toPlainText()
         sels = [
             {"name": r.card["name"], "revision": r.card["revision"], "prompt": r.prompt_edit.toPlainText()}
@@ -2055,10 +2157,6 @@ class PromptStudioPage(QWidget):
         else:
             self._lang_warn.setVisible(False)
 
-        self._draft_pending = True
-        self._draft_lbl.setText("待保存")
-        self._draft_timer.start()
-
     def flush_draft(self) -> bool:
         return not self._draft_pending or self._save_draft()
 
@@ -2083,15 +2181,17 @@ class PromptStudioPage(QWidget):
                 for f, row in self._selected_loras.items()
             ],
         }
+        if self._json_dirty:
+            draft["json_draft"] = self._json_edit.toPlainText()
         try:
             self.app.ui_state.save_prompt_draft(self._draft_key(), draft)
         except (OSError, ValueError) as exc:
             self._draft_pending = True
-            self._draft_lbl.setText("未保存")
+            self._draft_btn.setText("未保存 · 重试")
             self.notify_requested.emit(f"草稿保存失败，请检查可用空间和写入权限：{exc}", True)
             return False
         self._draft_pending = False
-        self._draft_lbl.setText("已保存 · " + datetime.now().strftime("%H:%M"))
+        self._draft_btn.setText("已保存 · " + datetime.now().strftime("%H:%M"))
         return True
 
     def _clear_all(self) -> None:
@@ -2283,8 +2383,6 @@ class PromptStudioPage(QWidget):
             new_pid = res["project"]
             if new_pid != self._session_pid:
                 self._active_gallery_idx = 0
-                self._known_base_ids = set()
-                self._thumb_sig = None
             self._session_pid = new_pid
             self._project_snap = res.get("snapshot")
         jid = res["job"] if isinstance(res.get("job"), str) else (res.get("job") or {}).get("id", "")
@@ -2304,8 +2402,6 @@ class PromptStudioPage(QWidget):
         if self._sp_state is not None:
             self._exit_second_pass(silent=True)
         self._active_gallery_idx = 0
-        self._known_base_ids = set()
-        self._thumb_sig = None
         p = self._board_panel.currentData()
         if isinstance(p, dict):
             self._board_hint.setText(p.get("drawing_description") or p.get("main_instant") or "")
@@ -2440,20 +2536,11 @@ class PromptStudioPage(QWidget):
 
     def refresh_gallery(self, *, live_update: bool = False) -> None:
         pid = self._board_pid or self._session_pid
-        if not pid:
-            self._gallery_entries = []
-            self._known_base_ids = set()
-            self._board_selections = {}
-            self._render_gallery()
-            return
         try:
-            state = self.app.images_state(pid).get("images") or {}
-        except Exception:
-            self._gallery_entries = []
-            self._known_base_ids = set()
-            self._board_selections = {}
-            self._render_gallery()
-            return
+            state = (self.app.images_state(pid).get("images") or {}) if pid else {}
+        except Exception as exc:
+            self.notify_requested.emit(f"画廊读取失败，请稍后重试：{exc}", True)
+            state = {}
 
         prev_active_base_id = (
             self._gallery_entries[self._active_gallery_idx]["base"]["id"]
@@ -2494,9 +2581,6 @@ class PromptStudioPage(QWidget):
                 "path": active["path"],
             })
 
-        new_base_ids = [e["base"]["id"] for e in entries if e["base"]["id"] not in self._known_base_ids]
-        had_known = bool(self._known_base_ids)
-        self._known_base_ids = {e["base"]["id"] for e in entries}
         self._gallery_entries = entries
 
         if self._sp_state is not None:
@@ -2531,91 +2615,67 @@ class PromptStudioPage(QWidget):
                         self._sp_state["pending_count"] = 0
                         self._sp_state["pending_jumped"] = False
 
-        if not entries:
-            self._active_gallery_idx = 0
-        elif new_base_ids and had_known and self._sp_state is None:
-            # New first-pass image arrived: show the newest image immediately.
-            self._active_gallery_idx = 0
-        elif prev_active_base_id is not None:
-            found_idx = next((i for i, e in enumerate(entries) if e["base"]["id"] == prev_active_base_id), None)
-            if found_idx is not None:
-                self._active_gallery_idx = found_idx
-            else:
-                self._active_gallery_idx = max(0, min(self._active_gallery_idx, len(entries) - 1))
-        elif self._active_gallery_idx >= len(entries):
-            self._active_gallery_idx = max(0, len(entries) - 1)
+        # Follow incoming images only at the newest position. Keep older selections by ID.
+        if self._active_gallery_idx or self._sp_state is not None:
+            self._active_gallery_idx = next(
+                (i for i, e in enumerate(entries) if e["base"]["id"] == prev_active_base_id),
+                max(0, min(self._active_gallery_idx, len(entries) - 1)),
+            )
 
         self._render_gallery()
 
-    def _clear_thumbnails(self) -> None:
-        self._thumb_sig = None
-        self._thumb_cards = []
-        while self._thumb_row.count():
-            w = self._thumb_row.takeAt(0).widget()
-            if w is not None:
-                w.hide()
-                w.setParent(None)
-                w.deleteLater()
+    def _select_thumbnail(self, selected_id: str) -> None:
+        for item_id, card in self._thumb_cards:
+            selected = item_id == selected_id
+            card.set_selected(selected)
+            if selected:
+                self._thumb_scroll.ensureWidgetVisible(card, 24, 0)
 
     def _sync_thumbnails(
-        self,
-        specs: list[tuple[str, Path, str, str, bool, Any, Any]],
-        selected_id: str,
+        self, specs: list[tuple[str, Path, str, str, bool]], selected_id: str,
     ) -> None:
-        """Reuse existing thumbnail cards when only selection changed; rebuild only when items change."""
+        in_sp = self._sp_state is not None
+        old = {(item_id, card.thumb_key): card for item_id, card in self._thumb_cards}
+        self._thumb_cards = []
+        self._thumb_source = None if in_sp else self._gallery_entries
         if len(specs) <= 1:
-            self._thumb_scroll.setVisible(False)
-            if self._thumb_cards:
-                self._clear_thumbnails()
-            return
-
-        sig = (
-            self._sp_state is not None,
-            tuple(
-                (item_id, image_cache().file_key(path), caption, tooltip, applied)
-                for item_id, path, caption, tooltip, applied, _cb, _dbl_cb in specs
-            ),
-        )
-        if sig == self._thumb_sig and len(self._thumb_cards) == len(specs):
-            self._thumb_scroll.setVisible(True)
-            selected_card = None
-            for item_id, card in self._thumb_cards:
-                is_sel = item_id == selected_id
-                card.set_selected(is_sel)
-                if is_sel:
-                    selected_card = card
-            if selected_card is not None:
-                self._thumb_scroll.ensureWidgetVisible(selected_card, 24, 0)
-            return
-
-        self._clear_thumbnails()
-        self._thumb_sig = sig
-        selected_card = None
-        for item_id, path, caption, tooltip, applied, cb, dbl_cb in specs:
-            is_sel = item_id == selected_id
-            card = _ThumbCard(path, caption, tooltip, selected=is_sel, applied=applied, parent=self._thumb_host)
-            card.clicked.connect(cb)
-            if dbl_cb is not None:
-                card.double_clicked.connect(dbl_cb)
-            self._thumb_row.addWidget(card)
+            specs = []
+        for i, (item_id, path, caption, tooltip, applied) in enumerate(specs):
+            key = (in_sp, path, image_cache().file_key(path), applied)
+            card = old.pop((item_id, key), None)
+            if card is None:
+                card = _ThumbCard(path, caption, tooltip, scroll=self._thumb_scroll,
+                                  selected=item_id == selected_id, applied=applied)
+                card.thumb_key = key
+                if in_sp:
+                    card.clicked.connect(lambda _=False, iid=item_id: self._select_sp_view(iid))
+                    card.double_clicked.connect(lambda iid=item_id: self._on_thumb_double_clicked_sp(iid))
+                else:
+                    # Incoming images shift existing cards to new positions.
+                    card.clicked.connect(lambda _=False, c=card: self._select_gallery_index(self._thumb_row.indexOf(c)))
+                    card.double_clicked.connect(lambda c=card: self._on_thumb_double_clicked_gallery(self._thumb_row.indexOf(c)))
+            else:
+                card._cap_lbl.setText(caption)
+                card.setToolTip(tooltip)
+            if self._thumb_row.indexOf(card) != i:
+                self._thumb_row.insertWidget(i, card)
             self._thumb_cards.append((item_id, card))
-            if is_sel:
-                selected_card = card
-        self._thumb_scroll.setVisible(True)
-        if selected_card is not None:
-            self._thumb_scroll.ensureWidgetVisible(selected_card, 24, 0)
+        for card in old.values():
+            self._thumb_row.removeWidget(card)
+            card.hide()
+            card.deleteLater()
+        self._thumb_scroll.setVisible(bool(specs))
+        self._select_thumbnail(selected_id)
 
-    def _prefetch_neighbors(self, paths: list[Path], cur_idx: int) -> None:
-        n = len(paths)
-        if n <= 1:
-            return
-        targets: list[Path] = []
-        for offset in (1, -1, 2, -2):
-            idx = (cur_idx + offset) % n
-            p = paths[idx]
-            if p not in targets:
-                targets.append(p)
-        image_cache().prefetch(targets)
+    def _prefetch_neighbors(self, items: list[dict], cur_idx: int) -> None:
+        # Only prefetch around the last selection in a burst of key presses.
+        self._prefetch_timer.stop()
+        n = len(items)
+        if n > 1:
+            self._prefetch_paths = list(dict.fromkeys(
+                items[(cur_idx + step) % n]["path"] for step in (1, -1, 2, -2) if step % n
+            ))
+            self._prefetch_timer.start(55)
 
     def _sync_gallery_controls(self, *, has_images: bool, item_count: int) -> None:
         in_sp = self._sp_state is not None
@@ -2630,6 +2690,8 @@ class PromptStudioPage(QWidget):
         self._prev_panel_btn.setVisible(is_board and not in_sp)
         self._next_panel_btn.setVisible(is_board and not in_sp)
         can_step = has_images and item_count > 1
+        self._latest_btn.setVisible(can_step and not in_sp)
+        self._latest_btn.setEnabled(self._active_gallery_idx > 0)
         self._prev_img_btn.setEnabled(can_step)
         self._next_img_btn.setEnabled(can_step)
         self._delete_img_btn.setVisible(has_images)
@@ -2637,11 +2699,11 @@ class PromptStudioPage(QWidget):
 
     def _render_gallery(self) -> None:
         if not self._gallery_entries:
-            self._clear_thumbnails()
+            self._prefetch_timer.stop()
+            self._sync_thumbnails([], "")
             self._viewer.set_image(None)
             self._viewer.setToolTip("")
             self._gal_stack.setCurrentIndex(0)
-            self._thumb_scroll.setVisible(False)
             self._open_sp_btn.setVisible(False)
             self._img_badge.setVisible(False)
             self._apply_sp_btn.setVisible(False)
@@ -2706,17 +2768,9 @@ class PromptStudioPage(QWidget):
                 item_applied = (not is_item_base) and (entry["applied_id"] == it["id"])
                 cap = "原图" if idx_i == 0 else ("已应用" if item_applied else f"二采 {idx_i}")
                 tip = lbl if is_item_base else (f"{lbl}（已应用）" if item_applied else f"{lbl}（双击应用）")
-                thumb_specs.append((
-                    it["id"],
-                    it["path"],
-                    cap,
-                    tip,
-                    item_applied,
-                    lambda _=False, iid=it["id"]: self._select_sp_view(iid),
-                    None if is_item_base else (lambda iid=it["id"]: self._on_thumb_double_clicked_sp(iid)),
-                ))
+                thumb_specs.append((it["id"], it["path"], cap, tip, item_applied))
             self._sync_thumbnails(thumb_specs, cur_item["id"])
-            self._prefetch_neighbors([it["path"] for _, it in items], cur_idx)
+            self._prefetch_neighbors([it for _, it in items], cur_idx)
             return
 
         self._open_sp_btn.setVisible(True)
@@ -2757,6 +2811,12 @@ class PromptStudioPage(QWidget):
         self._pager_lbl.setText(f"{self._active_gallery_idx + 1} / {len(self._gallery_entries)}")
         self._sync_gallery_controls(has_images=True, item_count=len(self._gallery_entries))
 
+        self._prefetch_neighbors(self._gallery_entries, self._active_gallery_idx)
+        # shortcut: 外部替换的缩略图在刷新画廊时更新，需要实时同步外部编辑时再监听文件。
+        if self._thumb_source is self._gallery_entries:
+            self._select_thumbnail(entry["base"]["id"])
+            return
+
         thumb_specs = []
         for i, e_item in enumerate(self._gallery_entries[:200]):
             has_applied = bool(e_item["applied_id"])
@@ -2776,11 +2836,8 @@ class PromptStudioPage(QWidget):
                 cap,
                 f"{tip}（双击进入二采）",
                 has_applied,
-                lambda _=False, idx=i: self._select_gallery_index(idx),
-                lambda idx=i: self._on_thumb_double_clicked_gallery(idx),
             ))
         self._sync_thumbnails(thumb_specs, entry["base"]["id"])
-        self._prefetch_neighbors([e["path"] for e in self._gallery_entries], self._active_gallery_idx)
 
     def _on_viewer_double_clicked(self) -> None:
         if not self._gallery_entries:
@@ -2875,7 +2932,6 @@ class PromptStudioPage(QWidget):
             elif next_view_id:
                 self._sp_state["view_id"] = next_view_id
 
-        self._thumb_sig = None
         self.refresh_gallery()
         if self._sp_state is None and self._gallery_entries:
             self._active_gallery_idx = max(0, min(prev_idx, len(self._gallery_entries) - 1))
@@ -2902,7 +2958,6 @@ class PromptStudioPage(QWidget):
         restored_id = res.get("restored_image_id")
         scope = res.get("scope")
         source_base_id = res.get("source_base_id")
-        self._thumb_sig = None
         self.refresh_gallery()
         if self._sp_state is not None:
             if scope == "variant" and source_base_id == self._sp_state.get("base_id") and restored_id:
@@ -3018,8 +3073,6 @@ class PromptStudioPage(QWidget):
             self._exit_second_pass(silent=True)
             self.app.action({"action": "clear_prompt_images", "project": self._session_pid})
             self._active_gallery_idx = 0
-            self._known_base_ids = set()
-            self._thumb_sig = None
             self.refresh_gallery()
             self.notify_requested.emit("已清空临时图片", False)
         except Exception as exc:
@@ -3113,7 +3166,7 @@ class PromptStudioPage(QWidget):
             self._sp_selected_loras[lf] = float(l.get("weight", 0.7))
 
         self._left_stack.setCurrentIndex(1)
-        fade_widget_in(self._left_stack.currentWidget(), duration=170)
+        fade_widget_in(self._left_stack.currentWidget())
         self._on_sp_model_changed()
         self._sync_sp_method_controls()
         self._update_sp_final_preview()
@@ -3127,7 +3180,7 @@ class PromptStudioPage(QWidget):
         self._sp_auto_inserted_triggers.clear()
         self._left_stack.setCurrentIndex(0)
         if not silent:
-            fade_widget_in(self._left_stack.currentWidget(), duration=170)
+            fade_widget_in(self._left_stack.currentWidget())
         if exited_base_id:
             found = next((i for i, e in enumerate(self._gallery_entries) if e["base"]["id"] == exited_base_id), None)
             if found is not None:
@@ -3466,9 +3519,11 @@ class PromptStudioPage(QWidget):
             return
         w = self.app.ui_state.lora_weights().get(f, 0.7)
         self._sp_selected_loras[f] = float(w)
-        self._sp_lora_search.clear()
         self._render_sp_loras()
-        self._refresh_sp_lora_results()
+        if self._sp_lora_search.text():
+            self._sp_lora_search.clear()
+        else:
+            self._refresh_sp_lora_results()
         self._update_sp_final_preview()
 
     def _update_sp_hint(self) -> None:
@@ -3645,9 +3700,10 @@ class PromptStudioPage(QWidget):
         return self._job_banner.update_jobs(jobs)
 
     def update_drawing_model_state(self, dm: dict, *, busy: bool = False) -> None:
+        if self._dm_loaded_cp == dm.get("loaded") and self._dm_busy == busy:
+            return
         self._dm_loaded_cp = dm.get("loaded")
-        self._dm_running = bool(dm.get("comfy_running"))
-        self._dm_busy = bool(busy)
+        self._dm_busy = busy
         self._update_inline_preload_btn()
 
     def _update_inline_preload_btn(self) -> None:

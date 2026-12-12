@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter, OrderedDict
+from functools import lru_cache
 import re
 import threading
 import traceback
@@ -15,6 +16,7 @@ from PySide6.QtCore import (
     QEvent,
     QMimeData,
     QObject,
+    Property,
     QParallelAnimationGroup,
     QPoint,
     QPointF,
@@ -115,6 +117,7 @@ _LORA_PREFIXES = {
 _NORM_NON_ALNUM = re.compile(r"[^\w]+", re.UNICODE)
 
 
+@lru_cache(maxsize=8192)
 def normalize_search(value: str) -> str:
     s = unicodedata.normalize("NFKD", str(value or "").lower())
     s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
@@ -122,6 +125,7 @@ def normalize_search(value: str) -> str:
     return _NORM_NON_ALNUM.sub("", s).replace("_", "")
 
 
+@lru_cache(maxsize=2048)
 def lora_display_name(file: str) -> str:
     parts = str(file or "").replace("\\", "/").split("/")
     stem = re.sub(r"\.[^.]+$", "", parts[-1]) if parts else ""
@@ -157,6 +161,7 @@ ROLE_LORA_FAV = int(Qt.ItemDataRole.UserRole) + 1
 LORA_STAR_COLOR = "#D98A1B"
 
 
+@lru_cache(maxsize=2048)
 def lora_detail_tag(file: str) -> str:
     """Extract a concise step/version/suffix tag to distinguish same-name LoRAs."""
     parts = str(file or "").replace("\\", "/").split("/")
@@ -188,6 +193,7 @@ def lora_detail_tag(file: str) -> str:
     return tail
 
 
+@lru_cache(maxsize=2048)
 def lora_choice_name(file: str, *, detail: str | None = None) -> str:
     _, label = lora_variant(file)
     base = lora_display_name(file)
@@ -272,9 +278,9 @@ def lora_matches_search(file: str, info: dict | None, query: str) -> bool:
         (info or {}).get("pinyin", ""),
         *((info or {}).get("english_aliases") or []),
     ]
-    norm_terms = [normalize_search(t) for t in terms if t]
+    norm_terms = [normalize_search(str(t)) for t in terms if t]
     # Support multi-token queries such as "温迪 2800" while keeping exact single-token matching fast
-    tokens_q = [normalize_search(tok) for tok in raw_q.split() if normalize_search(tok)]
+    tokens_q = [part for tok in raw_q.split() if (part := normalize_search(tok))]
     if not tokens_q:
         return True
     return all(any(tok in nt for nt in norm_terms) for tok in tokens_q)
@@ -551,7 +557,7 @@ def character_matches_search(card: dict, query: str) -> bool:
         *(card.get("search_terms") or []),
         *((card.get("source") or {}).get("aliases") or []),
     ]
-    return any(q in normalize_search(t) for t in terms if t)
+    return any(q in normalize_search(str(t)) for t in terms if t)
 
 
 def checkpoint_family_and_dir(checkpoint: str, diffusion_models: dict) -> tuple[str, str]:
@@ -1023,6 +1029,17 @@ class ZoomableImageView(QGraphicsView):
         self._loaded_key: tuple[str, int, int] | None = None
         self._load_seq = 0
         self._zoom = 1.0
+        self._zoom_anim = QPropertyAnimation(self, b"zoom", self)
+        self._zoom_anim.setDuration(85)
+        self._zoom_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._zoom_badge = QLabel(self.viewport())
+        self._zoom_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._zoom_badge.setStyleSheet("color:white; background:rgba(20,24,26,190); border-radius:6px; padding:4px 8px;")
+        self._zoom_badge.move(12, 12)
+        self._zoom_badge.hide()
+        self._zoom_timer = QTimer(self)
+        self._zoom_timer.setSingleShot(True)
+        self._zoom_timer.timeout.connect(self._zoom_badge.hide)
         self._fit_mode = True
         self._press_pos: QPointF | None = None
         self._defer_single_click = bool(defer_single_click)
@@ -1054,10 +1071,17 @@ class ZoomableImageView(QGraphicsView):
         else:
             self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
 
-    def _apply_pixmap(self, pm: QPixmap, key: tuple[str, int, int] | None) -> None:
+    def _apply_pixmap(self, pm: QPixmap, key: tuple[str, int, int] | None, *, refine: bool = False) -> None:
+        old_width = self._item.sceneBoundingRect().width()
         self._pixmap = pm
         self._loaded_key = key
         self._item.setPixmap(pm)
+        if refine and not self._fit_mode and old_width and not pm.isNull():
+            # Upgrade the thumbnail in place without changing the user's zoom or pan.
+            self._item.setScale(old_width / self._item.boundingRect().width())
+            self._scene.setSceneRect(self._item.sceneBoundingRect())
+            return
+        self._item.setScale(1.0)
         if pm.isNull():
             self._scene.setSceneRect(0, 0, 1, 1)
         else:
@@ -1078,11 +1102,14 @@ class ZoomableImageView(QGraphicsView):
             self._path = path
             return
 
+        self._click_timer.stop()
+        self._press_pos = None
+        self._zoom_anim.stop()
+        self._zoom_badge.hide()
         self._path = path
         self._load_seq += 1
         seq = self._load_seq
         if path is None or key is None:
-            self._click_timer.stop()
             self._apply_pixmap(QPixmap(), None)
             return
 
@@ -1092,15 +1119,17 @@ class ZoomableImageView(QGraphicsView):
             return
 
         # Show cached thumbnail immediately only when full-res will decode asynchronously.
+        thumb = None
         if key[2] > 384 * 1024:
             thumb = cache.peek_any_thumbnail(path)
-            if thumb is not None and not thumb.isNull():
-                self._apply_pixmap(thumb, None)
+            self._apply_pixmap(thumb if thumb is not None else QPixmap(), None)
+            if self._pixmap.isNull():
+                self.setCursor(Qt.CursorShape.BusyCursor)
 
         def _on_loaded(_p: Path, pm: QPixmap) -> None:
             if seq != self._load_seq:
                 return
-            self._apply_pixmap(pm, key if not pm.isNull() else None)
+            self._apply_pixmap(pm, key if not pm.isNull() else None, refine=thumb is not None)
 
         cache.request_pixmap(path, _on_loaded)
 
@@ -1115,6 +1144,8 @@ class ZoomableImageView(QGraphicsView):
     def _fit(self) -> None:
         if self._pixmap.isNull():
             return
+        self._zoom_anim.stop()
+        self._zoom_badge.hide()
         self.resetTransform()
         self.fitInView(self._item, Qt.AspectRatioMode.KeepAspectRatio)
         self._zoom = 1.0
@@ -1135,19 +1166,45 @@ class ZoomableImageView(QGraphicsView):
 
     def hideEvent(self, event) -> None:
         self._click_timer.stop()
+        self._zoom_anim.stop()
+        self._zoom_badge.hide()
         super().hideEvent(event)
 
+    @Property(float)
+    def zoom(self) -> float:
+        return self._zoom
+
+    @zoom.setter
+    def zoom(self, value: float) -> None:
+        factor = value / self._zoom
+        self._zoom = value
+        self.scale(factor, factor)
+
     def wheelEvent(self, event: QWheelEvent) -> None:
-        if self._pixmap.isNull():
+        delta = event.pixelDelta().y() or event.angleDelta().y()
+        if self._pixmap.isNull() or not delta:
+            event.ignore()
             return
+        event.accept()
         self._click_timer.stop()
-        factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
-        new_zoom = max(0.25, min(12.0, self._zoom * factor))
-        actual = new_zoom / self._zoom
-        self._zoom = new_zoom
+        direct = not event.pixelDelta().isNull() or abs(delta) < 120 or event.phase() != Qt.ScrollPhase.NoScrollPhase
+        base = self._zoom
+        anim = self._zoom_anim
+        if not direct and anim.state() == QPropertyAnimation.State.Running and (anim.endValue() - base) * delta > 0:
+            base = anim.endValue()
+        anim.stop()
+        target = max(0.25, min(12.0, base * 1.15 ** max(-30, min(30, delta / 120))))
         self._fit_mode = False
         self._sync_interaction_mode()
-        self.scale(actual, actual)
+        self.zoom = target if direct else self._zoom + (target - self._zoom) * 0.4
+        if self._zoom != target:
+            anim.setStartValue(self._zoom)
+            anim.setEndValue(target)
+            anim.start()
+        self._zoom_badge.setText(f"×{target:.2f}")
+        self._zoom_badge.adjustSize()
+        self._zoom_badge.show()
+        self._zoom_timer.start(650)
 
     def mouseDoubleClickEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
@@ -1165,6 +1222,7 @@ class ZoomableImageView(QGraphicsView):
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            self._zoom_anim.stop()
             self._press_pos = event.position()
         super().mousePressEvent(event)
 

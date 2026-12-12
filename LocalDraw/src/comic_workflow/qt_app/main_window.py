@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QApplication,
@@ -44,7 +44,7 @@ from .icons import icon_pixmap, studio_icon
 from .motion import fade_widget_in, install_motion
 from .prompt_page import PromptStudioPage
 from .theme import apply_theme, current_theme, tokens
-from .widgets import JobBannerWidget, ToastBanner
+from .widgets import JobBannerWidget, ToastBanner, run_async
 
 if TYPE_CHECKING:
     from ..app_core import StudioApp
@@ -183,18 +183,23 @@ class StudioMainWindow(QMainWindow):
         self._root_stack.addWidget(self._home)
 
         self._root_stack.addWidget(self._build_workspace_shell())
-        self._refresh_icons()
 
-        # Live in-memory status timer (no HTTP overhead)
+        self._status_pending = False
+        self._closing = False
         self._poll_timer = QTimer(self)
         self._poll_timer.setInterval(900)
         self._poll_timer.timeout.connect(self._poll_status)
         if not smoke:
             self._poll_timer.start()
 
-        self._refresh_projects()
-        self._poll_status()
         self.show_home()
+        # Seed historical failures before the user can start a new job.
+        try:
+            status = self.app.status()
+        except Exception as exc:
+            self._status_failed(str(exc))
+        else:
+            self._apply_status(status)
 
     # ==================== BUILD SHELL ====================
 
@@ -475,8 +480,6 @@ class StudioMainWindow(QMainWindow):
         self._status_dot.update()
         if hasattr(self, "_pill_chevron"):
             self._pill_chevron.setPixmap(icon_pixmap("chevron-down", t["muted"], size=11, dpr=2.0))
-        if hasattr(self, "_prompt_page"):
-            self._prompt_page.refresh_icons()
 
     def _set_btn_active(self, btn: QPushButton, active: bool) -> None:
         btn.setProperty("active", active)
@@ -509,7 +512,6 @@ class StudioMainWindow(QMainWindow):
 
     def show_home(self) -> None:
         self._refresh_projects()
-        self._home.update_activity(self.app.status())
         self._set_btn_active(self._nav_home, True)
         self._set_btn_active(self._nav_prompt, False)
         self._set_btn_active(self._nav_board, False)
@@ -517,7 +519,7 @@ class StudioMainWindow(QMainWindow):
         was_home = self._root_stack.currentIndex() == 0
         self._root_stack.setCurrentIndex(0)
         if not was_home:
-            fade_widget_in(self._home, duration=165)
+            fade_widget_in(self._home)
 
     def resume_workspace(self) -> None:
         if self._current_stage == "home":
@@ -674,6 +676,7 @@ class StudioMainWindow(QMainWindow):
         self._home.update_theme(theme_name)
         self._toast.refresh_theme()
         self._refresh_icons()
+        self._prompt_page.refresh_icons()
 
     def open_characters(self) -> None:
         dlg = CharacterLibraryDialog(self.app, self)
@@ -803,11 +806,22 @@ class StudioMainWindow(QMainWindow):
             self.notify(str(exc), True)
 
     def _poll_status(self) -> None:
-        try:
-            st = self.app.status()
-        except Exception:
+        if self._status_pending or self._closing:
             return
+        self._status_pending = True
+        run_async(self.app.status, self._apply_status, self._status_failed)
 
+    @Slot(str)
+    def _status_failed(self, _error: str) -> None:
+        self._status_pending = False
+        if not self._closing:
+            self._status_pill.setToolTip("状态读取失败，正在自动重试")
+
+    @Slot(object)
+    def _apply_status(self, st: dict) -> None:
+        self._status_pending = False
+        if self._closing:
+            return
         jobs = st.get("jobs") or []
         active = self._job_banner.update_jobs(jobs)
         self._prompt_page.update_jobs(jobs)
@@ -875,9 +889,7 @@ class StudioMainWindow(QMainWindow):
         q_cnt = sum(1 for i in q_items if i.get("status") in {"running", "waiting"})
         self._nav_queue.setText(f"任务队列 ({q_cnt})" if q_cnt else "任务队列")
 
-        # Home activity sync
-        if self._root_stack.currentIndex() == 0:
-            self._home.update_activity(st)
+        self._home.update_activity(st)
 
         # Live progressive refresh as images complete during running drawing / second-pass jobs
         live_progress_bumped = False
@@ -936,6 +948,7 @@ class StudioMainWindow(QMainWindow):
             ) != QMessageBox.StandardButton.Yes:
                 event.ignore()
                 return
+        self._closing = True
         self._poll_timer.stop()
         self._toast.stop_animations()
         if not self._smoke:

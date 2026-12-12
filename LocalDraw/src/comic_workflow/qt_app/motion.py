@@ -28,6 +28,8 @@ from PySide6.QtWidgets import (
     QFrame,
     QGraphicsOpacityEffect,
     QLineEdit,
+    QListWidget,
+    QScrollArea,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -41,6 +43,11 @@ from .theme import current_theme, tokens
 _INTERACTIVE_FRAME_NAMES = {"HomeCard", "HeroCard", "StatusPill", "ListRow"}
 _ELEVATED_CARD_NAMES = {"HomeCard", "HeroCard"}
 _FOCUS_WIDGET_TYPES = (QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox)
+_MOTION_EVENTS = {
+    QEvent.Type.Show, QEvent.Type.Hide, QEvent.Type.EnabledChange, QEvent.Type.Resize,
+    QEvent.Type.Enter, QEvent.Type.Leave, QEvent.Type.HoverMove, QEvent.Type.FocusIn, QEvent.Type.FocusOut,
+    QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.KeyPress, QEvent.Type.Wheel,
+}
 _TRACKED_ANIMS: weakref.WeakSet[QAbstractAnimation] = weakref.WeakSet()
 
 
@@ -92,6 +99,7 @@ class _InteractiveOverlay(QWidget):
         self._press_t = 0.0
         self._ripple_t = 1.0
         self._ripple_origin = QPointF(0.0, 0.0)
+        self._hover_pos = QPointF(target.rect().center())
         self._ripple_active = False
 
         self._hover_anim = QVariantAnimation(self)
@@ -107,7 +115,7 @@ class _InteractiveOverlay(QWidget):
         _track_anim(self._press_anim)
 
         self._ripple_anim = QVariantAnimation(self)
-        self._ripple_anim.setDuration(290)
+        self._ripple_anim.setDuration(200)
         self._ripple_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._ripple_anim.valueChanged.connect(self._on_ripple_val)
         self._ripple_anim.finished.connect(self._on_ripple_done)
@@ -157,7 +165,7 @@ class _InteractiveOverlay(QWidget):
         if hovered:
             self._ensure_shown()
         self._hover_anim.stop()
-        self._hover_anim.setDuration(145 if hovered else 185)
+        self._hover_anim.setDuration(80 if hovered else 115)
         self._hover_anim.setStartValue(self._hover_t)
         self._hover_anim.setEndValue(target_val)
         self._hover_anim.start()
@@ -178,9 +186,14 @@ class _InteractiveOverlay(QWidget):
             self._ripple_anim.setEndValue(1.0)
             self._ripple_anim.start()
         self._press_anim.stop()
-        self._press_anim.setDuration(75 if pressed else 155)
+        if pressed:
+            self._on_press_val(1.0)
+            return
+        if self._press_t <= 0.005:
+            return
+        self._press_anim.setDuration(105)
         self._press_anim.setStartValue(self._press_t)
-        self._press_anim.setEndValue(1.0 if pressed else 0.0)
+        self._press_anim.setEndValue(0.0)
         self._press_anim.start()
 
     def reset_immediately(self) -> None:
@@ -268,6 +281,15 @@ class _InteractiveOverlay(QWidget):
                 p.setBrush(bar_col)
                 p.drawRoundedRect(QRectF(2.0, bar_y, 3.0, bar_h), 1.5, 1.5)
 
+            # A soft highlight stays directly under the pointer, without a trailing animation.
+            light = QColor("white") if is_primary or is_thumb else QColor(accent)
+            halo = QRadialGradient(self._hover_pos, min(110, max(32, w * 0.55)))
+            light.setAlpha(round((48 if is_primary or is_thumb else 32) * self._hover_t))
+            halo.setColorAt(0, light)
+            light.setAlpha(0)
+            halo.setColorAt(1, light)
+            p.fillRect(rect, halo)
+
         # 2. Tactile press depth shade
         if self._press_t > 0.005:
             press_col = QColor(0, 0, 0, int(round((34 if is_primary else 22) * self._press_t)))
@@ -338,7 +360,7 @@ class _FocusRingOverlay(QWidget):
             self.show()
             self.raise_()
         self._anim.stop()
-        self._anim.setDuration(150 if focused else 160)
+        self._anim.setDuration(85 if focused else 110)
         self._anim.setStartValue(self._t)
         self._anim.setEndValue(1.0 if focused else 0.0)
         self._anim.start()
@@ -364,7 +386,7 @@ class _FocusRingOverlay(QWidget):
         p.end()
 
 
-def fade_widget_in(widget: QWidget | None, *, duration: int = 165) -> None:
+def fade_widget_in(widget: QWidget | None) -> None:
     """Play a clean one-shot opacity fade-in and strip the effect immediately on finish."""
     if widget is None or not widget.isVisible():
         return
@@ -375,10 +397,10 @@ def fade_widget_in(widget: QWidget | None, *, duration: int = 165) -> None:
     if not isinstance(eff, QGraphicsOpacityEffect):
         eff = QGraphicsOpacityEffect(widget)
         widget.setGraphicsEffect(eff)
-    eff.setOpacity(0.0)
+    eff.setOpacity(0.78)
     anim = QPropertyAnimation(eff, b"opacity", widget)
-    anim.setDuration(duration)
-    anim.setStartValue(0.0)
+    anim.setDuration(95)
+    anim.setStartValue(0.78)
     anim.setEndValue(1.0)
     anim.setEasingCurve(QEasingCurve.Type.OutCubic)
 
@@ -393,7 +415,7 @@ def fade_widget_in(widget: QWidget | None, *, duration: int = 165) -> None:
     anim.finished.connect(_cleanup)
     widget.setProperty("_ld_fade_anim", anim)
     _track_anim(anim)
-    anim.start()
+    anim.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
 
 
 def animate_dialog_enter(dialog: QDialog) -> None:
@@ -423,7 +445,7 @@ def animate_dialog_enter(dialog: QDialog) -> None:
     dialog.setWindowOpacity(0.0)
 
     op = QPropertyAnimation(dialog, b"windowOpacity", group)
-    op.setDuration(185 if is_lightbox else 200)
+    op.setDuration(125)
     op.setStartValue(0.0)
     op.setEndValue(1.0)
     op.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -434,10 +456,10 @@ def animate_dialog_enter(dialog: QDialog) -> None:
         if not isinstance(end_pos, QPoint):
             end_pos = dialog.pos()
         dialog.setProperty("_ld_dlg_target_pos", end_pos)
-        start_pos = QPoint(end_pos.x(), end_pos.y() + 14)
+        start_pos = QPoint(end_pos.x(), end_pos.y() + 7)
         dialog.move(start_pos)
         slide = QPropertyAnimation(dialog, b"pos", group)
-        slide.setDuration(215)
+        slide.setDuration(135)
         slide.setStartValue(start_pos)
         slide.setEndValue(end_pos)
         slide.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -454,7 +476,7 @@ def animate_dialog_enter(dialog: QDialog) -> None:
     group.finished.connect(_done)
     dialog.setProperty("_ld_dlg_anim", group)
     _track_anim(group)
-    group.start()
+    group.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
 
 
 def _finish_dialog_anim_on_hide(dialog: QDialog) -> None:
@@ -491,7 +513,7 @@ def animate_popup_fade(popup: QWidget, *, duration: int = 135) -> None:
     anim.finished.connect(_done)
     popup.setProperty("_ld_popup_anim", anim)
     _track_anim(anim)
-    anim.start()
+    anim.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
 
 
 class MotionEngine(QObject):
@@ -500,6 +522,11 @@ class MotionEngine(QObject):
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
         self._active = True
+        self._wheel_anim = QPropertyAnimation(self)
+        self._wheel_anim.setPropertyName(b"value")
+        self._wheel_anim.setDuration(105)
+        self._wheel_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        _track_anim(self._wheel_anim)
 
     def detach(self) -> None:
         self._active = False
@@ -532,10 +559,56 @@ class MotionEngine(QObject):
         else:
             widget.unsetCursor()
 
-    def eventFilter(self, obj, event):  # noqa: N802 (Qt API)
-        if not self._active or QApplication.closingDown():
+    def _smooth_wheel(self, obj: QWidget, event) -> bool:
+        area = obj.parentWidget()
+        if not isinstance(area, (QScrollArea, QListWidget)) or obj is not area.viewport():
             return False
+        if isinstance(area, QListWidget) and area.verticalScrollMode() != QListWidget.ScrollMode.ScrollPerPixel:
+            return False
+        if event.modifiers() != Qt.KeyboardModifier.NoModifier:
+            return False
+        horizontal = area.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        bar = area.horizontalScrollBar() if horizontal else area.verticalScrollBar()
+        pixels = event.pixelDelta()
+        angles = event.angleDelta()
+        dy = (pixels.x() if horizontal else 0) or pixels.y()
+        angle = (angles.x() if horizontal else 0) or angles.y()
+        step = min(bar.pageStep(), bar.singleStep() * QApplication.wheelScrollLines())
+        delta = -dy if dy else -round(step * angle / 120)
+        if not delta or bar.maximum() <= bar.minimum():
+            return False
+
+        anim = self._wheel_anim
+        current = bar.value()
+        target = current
+        direct = dy or abs(angle) < 120 or event.phase() != Qt.ScrollPhase.NoScrollPhase
+        if not direct and anim.targetObject() is bar and anim.state() == QAbstractAnimation.State.Running:
+            if (anim.endValue() - current) * delta > 0:
+                target = anim.endValue()
+        anim.stop()
+        target = max(bar.minimum(), min(bar.maximum(), target + delta))
+        if target == current:
+            return False
+        # Move on this event. Only a notched wheel needs a short ease-out.
+        bar.setValue(target if direct else round(current + (target - current) * 0.35))
+        if bar.value() != target:
+            anim.setTargetObject(bar)
+            anim.setStartValue(bar.value())
+            anim.setEndValue(target)
+            anim.start()
+        event.accept()
+        return True
+
+    def eventFilter(self, obj, event):  # noqa: N802 (Qt API)
         etype = event.type()
+        if etype not in _MOTION_EVENTS or not self._active or QApplication.closingDown():
+            return False
+        if etype == QEvent.Type.Wheel and isinstance(obj, QWidget):
+            return self._smooth_wheel(obj, event)
+        if etype in (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress):
+            self._wheel_anim.stop()
+        if etype == QEvent.Type.Hide and obj is self._wheel_anim.targetObject():
+            self._wheel_anim.stop()
 
         # 1. Dialog & Popup smooth entrances and safe hide cleanup
         if etype == QEvent.Type.Hide:
@@ -563,6 +636,7 @@ class MotionEngine(QObject):
                 animate_popup_fade(obj)
                 return False
             if self._is_interactive_button(obj) or self._is_interactive_frame(obj):
+                obj.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
                 self._sync_cursor(obj)
                 return False
             if isinstance(obj, (QCheckBox, QComboBox)):
@@ -584,6 +658,11 @@ class MotionEngine(QObject):
             if etype == QEvent.Type.Enter:
                 self._sync_cursor(obj)
                 self._overlay_for(obj, create=True).set_hovered(True)
+            elif etype == QEvent.Type.HoverMove and obj.isEnabled():
+                ov = self._overlay_for(obj, create=False)
+                if ov is not None:
+                    ov._hover_pos = event.position()
+                    ov.update()
             elif etype == QEvent.Type.Leave:
                 ov = self._overlay_for(obj, create=False)
                 if ov is not None:

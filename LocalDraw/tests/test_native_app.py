@@ -1460,7 +1460,7 @@ class NativePySide6UITests(unittest.TestCase):
                 app.shutdown()
 
     def test_floating_toast_popup_no_startup_spam_and_button_dialog_motion(self):
-        from PySide6.QtCore import QEvent, QPointF, Qt
+        from PySide6.QtCore import QEvent, QPointF, Qt, QThreadPool
         from PySide6.QtGui import QEnterEvent, QMouseEvent
         from PySide6.QtWidgets import QApplication
         from comic_workflow.qt_app.dialogs import DisplaySettingsDialog
@@ -1472,7 +1472,6 @@ class NativePySide6UITests(unittest.TestCase):
             historical_failed = [{"id": "old-fail-1", "status": "failed", "label": "旧任务", "error": "历史错误"}]
             live_failed = [*historical_failed, {"id": "new-fail-2", "status": "failed", "label": "新任务", "error": "实时错误"}]
             status_seq = [
-                {"comfy": {"ready": False}, "model": {"ready": False}, "projects": [], "jobs": historical_failed},
                 {"comfy": {"ready": False}, "model": {"ready": False}, "projects": [], "jobs": historical_failed},
                 {"comfy": {"ready": False}, "model": {"ready": False}, "projects": [], "jobs": live_failed},
             ]
@@ -1501,8 +1500,12 @@ class NativePySide6UITests(unittest.TestCase):
                     self.assertEqual(win.centralWidget().layout().indexOf(win._toast), -1)
 
                     # New runtime failure triggers floating toast popup cleanly
+                    self.assertEqual(call_idx["n"], 1)
                     win._poll_status()
+                    win._poll_status()
+                    self.assertTrue(QThreadPool.globalInstance().waitForDone(3000))
                     self.qt_app.processEvents()
+                    self.assertEqual(call_idx["n"], 2)
                     self.assertTrue(win._toast.isVisible())
                     self.assertIn("新任务失败", win._toast._label.text())
                     self.assertTrue(win._toast._error)
