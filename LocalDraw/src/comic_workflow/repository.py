@@ -241,6 +241,7 @@ class Repository:
 
     def candidates(self, pid):
         p = self.get(pid)
+        base_hash = e.digest(p)
         result = []
         for path in sorted(
             (self.folder(pid) / "candidates").glob("*.json"), reverse=True
@@ -248,7 +249,7 @@ class Repository:
             c = e.read(path)
             decisions = self.folder(pid) / "review-decisions" / (c["id"] + ".json")
             c["review_decisions"] = e.read(decisions) if decisions.exists() else {}
-            c["stale"] = c["base_hash"] != e.digest(p)
+            c["stale"] = c["base_hash"] != base_hash
             if not c["stale"]:
                 try:
                     e.merged(p, c["stage"], c["target"], c["payload"])

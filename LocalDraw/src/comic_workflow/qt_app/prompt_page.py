@@ -432,6 +432,7 @@ class PromptStudioPage(QWidget):
         self._loading_ui = False
         self._themed_icons: list[tuple[QPushButton, str, int]] = []
 
+        self._draft_pending = False
         self._draft_timer = QTimer(self)
         self._draft_timer.setSingleShot(True)
         self._draft_timer.setInterval(450)
@@ -1458,7 +1459,16 @@ class PromptStudioPage(QWidget):
 
     # ==================== DATA LOADING ====================
 
-    def load_session(self, pid: str | None = None, *, board: bool = False) -> None:
+    def _draft_key(self) -> str:
+        pid = self._session_pid
+        return pid if pid and not pid.startswith("tmp-") and pid != PROMPT_WORKSPACE_ID else "new"
+
+    def load_session(self, pid: str | None = None, *, board: bool = False) -> bool:
+        if not self.flush_draft():
+            return False
+        self._cleared_backup = self._before_translate = None
+        self._undo_clear_btn.hide()
+        self._undo_tr_btn.hide()
         self._exit_second_pass(silent=True)
         self._board_pid = pid if board else None
         self._session_pid = pid
@@ -1510,8 +1520,7 @@ class PromptStudioPage(QWidget):
                     self._board_hint.setText(cur_panel.get("drawing_description") or cur_panel.get("main_instant") or "")
 
             # Restore saved draft or project prompt_input
-            draft_key = pid if (pid and not pid.startswith("tmp-") and pid != PROMPT_WORKSPACE_ID) else "new"
-            saved = self.app.ui_state.prompt_draft(draft_key)
+            saved = self.app.ui_state.prompt_draft(self._draft_key())
             if not saved and self._project_snap and self._project_snap["project"].get("quick_sample"):
                 saved = self._project_snap["project"].get("prompt_input") or {}
 
@@ -1524,7 +1533,7 @@ class PromptStudioPage(QWidget):
             if idx >= 0:
                 self.model_combo.setCurrentIndex(idx)
             self.count_spin.setValue(int(saved.get("count") or 2))
-            self.seed_edit.setText(str(saved.get("seed") or ""))
+            self.seed_edit.setText(str(saved["seed"]) if saved.get("seed") is not None else "")
             self.size_widget.apply(saved)
             self.matte_chk.setChecked(bool(saved.get("delta_matte_skin", True)))
             self.consistency_chk.setChecked(bool(saved.get("consistency_lora", False)))
@@ -1561,6 +1570,7 @@ class PromptStudioPage(QWidget):
         self._on_model_changed()
         self._refresh_char_search_list()
         self.refresh_gallery()
+        return True
 
     def _load_wardrobe_catalog(self) -> None:
         if self._wd_style.count() > 0:
@@ -2045,14 +2055,15 @@ class PromptStudioPage(QWidget):
         else:
             self._lang_warn.setVisible(False)
 
+        self._draft_pending = True
+        self._draft_lbl.setText("待保存")
         self._draft_timer.start()
 
-    def _save_draft(self) -> None:
-        key = (
-            self._session_pid
-            if (self._session_pid and not self._session_pid.startswith("tmp-") and self._session_pid != PROMPT_WORKSPACE_ID)
-            else "new"
-        )
+    def flush_draft(self) -> bool:
+        return not self._draft_pending or self._save_draft()
+
+    def _save_draft(self) -> bool:
+        self._draft_timer.stop()
         draft = {
             "text": self.positive.toPlainText(),
             "negative": self.negative.toPlainText(),
@@ -2072,8 +2083,16 @@ class PromptStudioPage(QWidget):
                 for f, row in self._selected_loras.items()
             ],
         }
-        self.app.ui_state.save_prompt_draft(key, draft)
+        try:
+            self.app.ui_state.save_prompt_draft(self._draft_key(), draft)
+        except (OSError, ValueError) as exc:
+            self._draft_pending = True
+            self._draft_lbl.setText("未保存")
+            self.notify_requested.emit(f"草稿保存失败，请检查可用空间和写入权限：{exc}", True)
+            return False
+        self._draft_pending = False
         self._draft_lbl.setText("已保存 · " + datetime.now().strftime("%H:%M"))
+        return True
 
     def _clear_all(self) -> None:
         self._cleared_backup = {
@@ -2110,11 +2129,12 @@ class PromptStudioPage(QWidget):
         self._on_input_changed()
 
     def _translate_prompt(self) -> None:
-        self._before_translate = {
+        before = self._before_translate = {
             "pos": self.positive.toPlainText(),
             "neg": self.negative.toPlainText(),
             "chars": {cid: r.prompt_edit.toPlainText() for cid, r in self._selected_chars.items()},
         }
+        self._undo_tr_btn.hide()
         self._translate_btn.setEnabled(False)
         payload = {
             "action": "prompt_translate",
@@ -2143,6 +2163,12 @@ class PromptStudioPage(QWidget):
 
         def _ok(res: dict):
             self._translate_btn.setEnabled(True)
+            if (before is not self._before_translate or self.positive.toPlainText() != before["pos"]
+                    or self.negative.toPlainText() != before["neg"]
+                    or self._current_checkpoint() != payload["checkpoint"]
+                    or {cid: r.prompt_edit.toPlainText() for cid, r in self._selected_chars.items()} != before["chars"]):
+                self.notify_requested.emit("内容已变化，未覆盖当前提示词，请重新整理。", True)
+                return
             if "text" in res:
                 self.positive.setPlainText(res["text"])
             if "negative" in res:
@@ -2241,7 +2267,8 @@ class PromptStudioPage(QWidget):
             elif not self._session_pid:
                 req["project"] = PROMPT_WORKSPACE_ID
 
-        self._save_draft()
+        if not self._save_draft():
+            return
         try:
             res = self.app.action(req)
         except Exception as exc:

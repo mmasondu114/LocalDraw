@@ -533,13 +533,14 @@ class StudioMainWindow(QMainWindow):
             and not self._prompt_page._board_pid
         ):
             return
-        self._current_pid = None
         reuse_pid = (
             self._last_transient_pid
             if self._last_transient_pid and self._last_transient_pid in self.app.repo.transient_ids
             else (PROMPT_WORKSPACE_ID if self.app.repo.has_prompt_workspace() else None)
         )
-        self._prompt_page.load_session(reuse_pid, board=False)
+        if not self._prompt_page.load_session(reuse_pid):
+            return
+        self._current_pid = None
         self._configure_stepper("standalone")
         self._switch_stage("prompt")
         self._root_stack.setCurrentIndex(1)
@@ -566,18 +567,19 @@ class StudioMainWindow(QMainWindow):
         except Exception as exc:
             self.notify(f"打开作品失败：{exc}", True)
             return
+        proj = snap["project"]
+        board = bool(proj.get("prompt_board"))
+        if (board or proj.get("quick_sample")) and not self._prompt_page.load_session(pid, board=board):
+            return
         self._current_pid = pid
         if not pid.startswith("tmp-"):
             self.app.ui_state.set("last_project", pid)
         self._refresh_projects()
-        proj = snap["project"]
-        if proj.get("prompt_board"):
-            self._prompt_page.load_session(pid, board=True)
+        if board:
             self._finished_page.load_project(pid, snap)
             self._configure_stepper("board")
             self._switch_stage("prompt")
         elif proj.get("quick_sample"):
-            self._prompt_page.load_session(pid, board=False)
             self._configure_stepper("standalone")
             self._switch_stage("prompt")
         else:
@@ -926,12 +928,14 @@ class StudioMainWindow(QMainWindow):
                 event.ignore()
                 return
             force_interrupt = True
-        if self._prompt_page._draft_timer.isActive():
-            self._prompt_page._draft_timer.stop()
-            try:
-                self._prompt_page._save_draft()
-            except Exception:
-                pass
+        if not self._prompt_page.flush_draft():
+            if QMessageBox.question(
+                self, "草稿未保存", "提示词保存失败。仍要放弃未保存的修改并退出吗？",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            ) != QMessageBox.StandardButton.Yes:
+                event.ignore()
+                return
         self._poll_timer.stop()
         self._toast.stop_animations()
         if not self._smoke:
