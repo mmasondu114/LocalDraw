@@ -1,0 +1,1548 @@
+{
+  "sources": {
+    "ilkerzgi": {
+      "repo": "ilkerzgi/fal-Krea-2-Style-LoRAs",
+      "revision": "0b64a72e1a3fb070d716f99763724f7cebd3e3a2"
+    }
+  },
+  "assets": {
+    "soft-pastel-manhwa": {
+      "source": "ilkerzgi",
+      "path": "comfy/soft-pastel-manhwa.safetensors",
+      "bytes": 469287984,
+      "sha256": "dec4d146d19bef031c623d82b0a032fd337eab2f7341f225a1822ad6f112a033",
+      "family": "krea2",
+      "file": "soft-pastel-manhwa.safetensors"
+    },
+    "inked-webtoon-daylight": {
+      "source": "ilkerzgi",
+      "path": "comfy/inked-webtoon-daylight.safetensors",
+      "bytes": 469287984,
+      "sha256": "cf3ed5b6a9732512e23f75cab2612800a15197ee293ebca3ea7dc42b22f4c64c",
+      "family": "krea2",
+      "file": "inked-webtoon-daylight.safetensors"
+    },
+    "airy-anime-watercolor": {
+      "source": "ilkerzgi",
+      "path": "comfy/airy-anime-watercolor.safetensors",
+      "bytes": 234676792,
+      "sha256": "070d1dcaac9ccac17435c157a844fff1a4d51be1c754ff4b183023113e02dd2b",
+      "family": "krea2",
+      "file": "airy-anime-watercolor.safetensors"
+    },
+    "detailed-monochrome-manga": {
+      "source": "ilkerzgi",
+      "path": "comfy/detailed-monochrome-manga.safetensors",
+      "bytes": 234676792,
+      "sha256": "34fc7589622bd4f4d330e887212f9ccdff7ac7fca8d985928a9e73523a0d8775",
+      "family": "krea2",
+      "file": "detailed-monochrome-manga.safetensors"
+    },
+    "misty-anime-cinematic": {
+      "source": "ilkerzgi",
+      "path": "comfy/misty-anime-cinematic.safetensors",
+      "bytes": 234676792,
+      "sha256": "bdfb2673a2e4965ef0550f190b68b75442c40c5f65510601ee4c0031f1a5ff8e",
+      "family": "krea2",
+      "file": "misty-anime-cinematic.safetensors"
+    },
+    "cel-shaded-daytime-anime": {
+      "source": "ilkerzgi",
+      "path": "comfy/cel-shaded-daytime-anime.safetensors",
+      "bytes": 234676792,
+      "sha256": "9d7ecc9a07a070327c8069275fc41065baa7fb25a7a14e0316065ef141d8ee9c",
+      "family": "krea2",
+      "file": "cel-shaded-daytime-anime.safetensors"
+    },
+    "sunlit-painterly-anime": {
+      "source": "ilkerzgi",
+      "path": "comfy/sunlit-painterly-anime.safetensors",
+      "bytes": 469287984,
+      "sha256": "997d617b8365daacb889874fa04b8216ebbc7626eb963794339a430a62e7b30a",
+      "family": "krea2",
+      "file": "sunlit-painterly-anime.safetensors"
+    },
+    "warm-painterly-anime": {
+      "source": "ilkerzgi",
+      "path": "comfy/warm-painterly-anime.safetensors",
+      "bytes": 469287984,
+      "sha256": "1f7fa21c549090bdcf4fed7ca894191a016f16f7e5a28c1704940e284908803c",
+      "family": "krea2",
+      "file": "warm-painterly-anime.safetensors"
+    },
+    "hazy-sunlit-oil-painterly": {
+      "source": "ilkerzgi",
+      "path": "comfy/hazy-sunlit-oil-painterly.safetensors",
+      "bytes": 469287984,
+      "sha256": "422bb6789a3a5b4b40948cbdac00e9786b453712895bea3e98b7b22de4af7e4c",
+      "family": "krea2",
+      "file": "hazy-sunlit-oil-painterly.safetensors"
+    },
+    "amber-dusk-anime": {
+      "source": "ilkerzgi",
+      "path": "comfy/amber-dusk-anime.safetensors",
+      "bytes": 469287984,
+      "sha256": "5cbfba8452ac92ebca290cacc55895a090d6170eb995144dd3a6ad4206332f05",
+      "family": "krea2",
+      "file": "amber-dusk-anime.safetensors"
+    },
+    "warm-gouache-anime": {
+      "source": "ilkerzgi",
+      "path": "comfy/warm-gouache-anime.safetensors",
+      "bytes": 234676792,
+      "sha256": "d7e451be022d2bcc16eefe27b37c275af5a9c0817fe18036d2d6b8a72aaa6dc9",
+      "family": "krea2",
+      "file": "warm-gouache-anime.safetensors"
+    },
+    "sunlit-nostalgic-anime": {
+      "source": "ilkerzgi",
+      "path": "comfy/sunlit-nostalgic-anime.safetensors",
+      "bytes": 469287984,
+      "sha256": "ae259c26de5a39937da15cc198cb1b3563b5b4112a25ce5148c34afa39570067",
+      "family": "krea2",
+      "file": "sunlit-nostalgic-anime.safetensors"
+    },
+    "crimson-neon-manga-cover": {
+      "source": "ilkerzgi",
+      "path": "comfy/crimson-neon-manga-cover.safetensors",
+      "bytes": 234676792,
+      "sha256": "0efe7cc05f5e9d88857b48ee8da2b381baf0f2188b2f5711b9f610f966f00135",
+      "family": "krea2",
+      "file": "crimson-neon-manga-cover.safetensors"
+    },
+    "dreamy-colored-pencil-pastoral": {
+      "source": "ilkerzgi",
+      "path": "comfy/dreamy-colored-pencil-pastoral.safetensors",
+      "bytes": 234676792,
+      "sha256": "5921ebb344a7ba5443678623e5634984fb8da80bbf49f6f4c11b765ca340177b",
+      "family": "krea2",
+      "file": "dreamy-colored-pencil-pastoral.safetensors"
+    },
+    "dark-manga-backlit": {
+      "source": "ilkerzgi",
+      "path": "comfy/dark-manga-backlit.safetensors",
+      "bytes": 234676792,
+      "sha256": "63e2a61dc80816068a7298b09e051642a987a63c2547ff95dd05fe81f9fe12e7",
+      "family": "krea2",
+      "file": "dark-manga-backlit.safetensors"
+    },
+    "dreamy-pastel-haze": {
+      "source": "ilkerzgi",
+      "path": "comfy/dreamy-pastel-haze.safetensors",
+      "bytes": 469287984,
+      "sha256": "9bcead11cb386b642ae0c512447695b650be910b1456ed806b10ec9ce531c409",
+      "family": "krea2",
+      "file": "dreamy-pastel-haze.safetensors"
+    },
+    "blue-fog-amber-glow": {
+      "source": "ilkerzgi",
+      "path": "comfy/blue-fog-amber-glow.safetensors",
+      "bytes": 234676792,
+      "sha256": "db4811d0fa78ae67b88a8d5c5f8deb61a86f9586315ac138bb27861dd837f283",
+      "family": "krea2",
+      "file": "blue-fog-amber-glow.safetensors"
+    },
+    "amber-noir-chiaroscuro": {
+      "source": "ilkerzgi",
+      "path": "comfy/amber-noir-chiaroscuro.safetensors",
+      "bytes": 234676792,
+      "sha256": "1a3387b95c8543bfd945a4dcc7a37d97119ce38405927f2ca52f1ed79af12a88",
+      "family": "krea2",
+      "file": "amber-noir-chiaroscuro.safetensors"
+    },
+    "airy-film-pastel": {
+      "source": "ilkerzgi",
+      "path": "comfy/airy-film-pastel.safetensors",
+      "bytes": 234676792,
+      "sha256": "d8751b114196914bd0b35f971f5b1071066d8e93b9df19ae695b85796e9e78c2",
+      "family": "krea2",
+      "file": "airy-film-pastel.safetensors"
+    },
+    "bright-candy-pastel": {
+      "source": "ilkerzgi",
+      "path": "comfy/bright-candy-pastel.safetensors",
+      "bytes": 469287984,
+      "sha256": "df7b3366b112a730595cc47eef959aeb1873f75c37faf637ef7288f0257425f4",
+      "family": "krea2",
+      "file": "bright-candy-pastel.safetensors"
+    },
+    "neon-nocturne-gouache": {
+      "source": "ilkerzgi",
+      "path": "comfy/neon-nocturne-gouache.safetensors",
+      "bytes": 234676792,
+      "sha256": "435c42e3dd228dfd31cdefbd6c224c4a4b64c1eb1ddf4a56cc98befed19d2c9e",
+      "family": "krea2",
+      "file": "neon-nocturne-gouache.safetensors"
+    },
+    "chibi-watercolor-pastel-anime": {
+      "source": "ilkerzgi",
+      "path": "comfy/chibi-watercolor-pastel-anime.safetensors",
+      "bytes": 234676792,
+      "sha256": "1bd31c6d8aaa57fcedb5cc6109fb22047555dfae3f3ba912283c850e027b497d",
+      "family": "krea2",
+      "file": "chibi-watercolor-pastel-anime.safetensors"
+    },
+    "deep-blue-nocturnal-glow": {
+      "source": "ilkerzgi",
+      "path": "comfy/deep-blue-nocturnal-glow.safetensors",
+      "bytes": 234676792,
+      "sha256": "01c80bf25b447b96cd74bfc48907e10d2e6f69bdabdc299bb52040eb671e4b33",
+      "family": "krea2",
+      "file": "deep-blue-nocturnal-glow.safetensors"
+    },
+    "dreamy-neon-twilight": {
+      "source": "ilkerzgi",
+      "path": "comfy/dreamy-neon-twilight.safetensors",
+      "bytes": 234676792,
+      "sha256": "81a93cfacddb8fff27054239c791c4316f88c08efba85484f794e1c2dd260203",
+      "family": "krea2",
+      "file": "dreamy-neon-twilight.safetensors"
+    },
+    "electric-violet-blacklight": {
+      "source": "ilkerzgi",
+      "path": "comfy/electric-violet-blacklight.safetensors",
+      "bytes": 234676792,
+      "sha256": "cce3151d507038af2b5f71902846e76e3bec9a5d6e4ebacc3ffc70746bfca8f3",
+      "family": "krea2",
+      "file": "electric-violet-blacklight.safetensors"
+    },
+    "crimson-bokeh-glow": {
+      "source": "ilkerzgi",
+      "path": "comfy/crimson-bokeh-glow.safetensors",
+      "bytes": 469287984,
+      "sha256": "6103a3ab8c7bbb874e478c7e2f9c496cf740f7ca72496d0506a026bad2d3cbcd",
+      "family": "krea2",
+      "file": "crimson-bokeh-glow.safetensors"
+    },
+    "cobalt-nightglow-lantern": {
+      "source": "ilkerzgi",
+      "path": "comfy/cobalt-nightglow-lantern.safetensors",
+      "bytes": 234676792,
+      "sha256": "3fa536e0bb0f3bc9fe12cbd3912b6c391719ebd33976b59a7b6ec688552b287f",
+      "family": "krea2",
+      "file": "cobalt-nightglow-lantern.safetensors"
+    },
+    "vivid-cel-shaded-anime": {
+      "source": "ilkerzgi",
+      "path": "comfy/vivid-cel-shaded-anime.safetensors",
+      "bytes": 234676792,
+      "sha256": "3c35d015deacbe32220462d67a4d48a341436b9e614b384e0859f2eee86aa216",
+      "family": "krea2",
+      "file": "vivid-cel-shaded-anime.safetensors"
+    },
+    "warm-painterly-amber-wash": {
+      "source": "ilkerzgi",
+      "path": "comfy/warm-painterly-amber-wash.safetensors",
+      "bytes": 469287984,
+      "sha256": "6ee8438421a2032c0c0e59eae2b8bd0f23cfa9e6c1f06e293d75e2fb5f55f890",
+      "family": "krea2",
+      "file": "warm-painterly-amber-wash.safetensors"
+    },
+    "silver-monochrome-painterly": {
+      "source": "ilkerzgi",
+      "path": "comfy/silver-monochrome-painterly.safetensors",
+      "bytes": 469287984,
+      "sha256": "b0c3765826d8fd74645d311a0200a4bcec71856b43457e96195b1d4e773ab134",
+      "family": "krea2",
+      "file": "silver-monochrome-painterly.safetensors"
+    },
+    "cute-lineart-doodle": {
+      "source": "ilkerzgi",
+      "path": "comfy/cute-lineart-doodle.safetensors",
+      "bytes": 234676792,
+      "sha256": "59f7a683661fe0f29d4fe38b042f1bdd098cd673a317fe2ce1ea2b6f3c9dc8b7",
+      "family": "krea2",
+      "file": "cute-lineart-doodle.safetensors"
+    },
+    "sunlit-anime-vista": {
+      "source": "ilkerzgi",
+      "path": "comfy/sunlit-anime-vista.safetensors",
+      "bytes": 469287984,
+      "sha256": "801a2d51758319cbd5b7d695c857e72881dbc0b75e7213f96fd182d119faf1ca",
+      "family": "krea2",
+      "file": "sunlit-anime-vista.safetensors"
+    },
+    "sunlit-cinematic-anime": {
+      "source": "ilkerzgi",
+      "path": "comfy/sunlit-cinematic-anime.safetensors",
+      "bytes": 469287984,
+      "sha256": "47261e23ab82727601e2fe6070a381772a98566f456fad2907e2b6f9f0db8cd1",
+      "family": "krea2",
+      "file": "sunlit-cinematic-anime.safetensors"
+    },
+    "rella": {
+      "file": "Krea2Rella_c1-st8000.safetensors",
+      "family": "krea2"
+    },
+    "paint": {
+      "file": "wlop_c1-st4000.safetensors",
+      "family": "krea2"
+    },
+    "chiaroscuro": {
+      "file": "MidJourney_chiaroscuro.safetensors",
+      "family": "krea2"
+    },
+    "lighting": {
+      "file": "v67Lighting_v1.safetensors",
+      "family": "krea2"
+    },
+    "detail": {
+      "file": "Detailer-KREA2.safetensors",
+      "family": "krea2"
+    },
+    "mtp": {
+      "file": "MTP_Style_000005000.safetensors",
+      "family": "krea2"
+    }
+  },
+  "presets": [
+    {
+      "id": "jp",
+      "title": "日系插画",
+      "group": "画风",
+      "keywords": [
+        "日系插画",
+        "日漫",
+        "日漫风",
+        "日系画风",
+        "日系二次元",
+        "日系商业插画",
+        "日式插画",
+        "日系动漫",
+        "日系动画",
+        "日本动漫",
+        "日系立绘",
+        "日系游戏立绘",
+        "日本动画风格",
+        "日式动漫",
+        "Japanese anime",
+        "Japanese illustration",
+        "Japanese anime illustration",
+        "Japanese anime style",
+        "anime illustration",
+        "anime key visual",
+        "anime style",
+        "anime artwork",
+        "Japanese animation",
+        "アニメ塗り",
+        "アニメ風",
+        "二次元插画"
+      ],
+      "models": {
+        "krea2": {
+          "rella": 0.64
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "kr",
+      "title": "韩漫",
+      "group": "画风",
+      "keywords": [
+        "韩漫",
+        "韩漫风",
+        "韩国漫画",
+        "韩系漫画",
+        "韩系条漫",
+        "韩式条漫",
+        "韩漫上色",
+        "韩系半写实",
+        "韩系插画",
+        "韩漫厚涂",
+        "韩漫风格",
+        "韩国网漫",
+        "manhwa",
+        "manhwa style",
+        "Korean webtoon",
+        "Korean comic",
+        "Korean manhwa",
+        "Korean illustration",
+        "Korean webcomic",
+        "pastel manhwa",
+        "로맨스판타지",
+        "한국 웹툰"
+      ],
+      "models": {
+        "krea2": {
+          "soft-pastel-manhwa": 0.8
+        }
+      },
+      "character": 0.85
+    },
+    {
+      "id": "webtoon",
+      "title": "彩色条漫",
+      "group": "画风",
+      "keywords": [
+        "彩色条漫",
+        "网漫",
+        "彩色网漫",
+        "竖屏条漫",
+        "条漫风",
+        "清线条漫",
+        "webtoon",
+        "webtoon style",
+        "inked webtoon",
+        "full color webcomic",
+        "vertical comic",
+        "color webtoon",
+        "웹툰"
+      ],
+      "models": {
+        "krea2": {
+          "inked-webtoon-daylight": 0.8
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "paint",
+      "title": "厚涂",
+      "group": "画风",
+      "keywords": [
+        "厚涂",
+        "厚塗り",
+        "厚涂风",
+        "日式厚涂",
+        "厚涂插画",
+        "厚涂质感",
+        "板绘厚涂",
+        "厚塗",
+        "厚重笔触",
+        "厚涂风格",
+        "painterly",
+        "thick paint",
+        "thick brushstrokes",
+        "thick painting",
+        "impasto",
+        "digital painting",
+        "heavy brushwork",
+        "painterly rendering",
+        "painterly illustration",
+        "wlop"
+      ],
+      "models": {
+        "krea2": {
+          "paint": 0.62
+        }
+      },
+      "character": 0.85
+    },
+    {
+      "id": "semi",
+      "title": "半厚涂",
+      "group": "画风",
+      "keywords": [
+        "半厚涂",
+        "半厚塗",
+        "半厚塗り",
+        "日系半厚涂",
+        "半厚涂画风",
+        "半厚涂插画",
+        "半写实厚涂",
+        "薄厚结合",
+        "semi painterly",
+        "semi painted",
+        "semi realistic illustration",
+        "soft painterly shading",
+        "painterly anime",
+        "anime painting",
+        "semi painterly rendering",
+        "soft painterly anime"
+      ],
+      "models": {
+        "krea2": {
+          "paint": 0.42,
+          "rella": 0.32
+        }
+      },
+      "character": 0.85
+    },
+    {
+      "id": "manga",
+      "title": "黑白日漫",
+      "group": "画风",
+      "keywords": [
+        "黑白日漫",
+        "日式黑白漫画",
+        "黑白漫画",
+        "日漫黑白",
+        "漫画网点",
+        "漫画线稿",
+        "漫画黑白",
+        "墨线漫画",
+        "黑白网点",
+        "黑白日式漫画",
+        "monochrome manga",
+        "manga ink",
+        "black and white manga",
+        "manga screentones",
+        "screentone",
+        "manga panel",
+        "manga page",
+        "inked manga",
+        "manga lineart",
+        "モノクロ漫画"
+      ],
+      "models": {
+        "krea2": {
+          "detailed-monochrome-manga": 0.8
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "cel",
+      "title": "赛璐璐",
+      "group": "画风",
+      "keywords": [
+        "赛璐璐",
+        "赛璐璐风格",
+        "赛璐珞",
+        "赛璐璐上色",
+        "平涂",
+        "二次元平涂",
+        "平涂风格",
+        "平涂上色",
+        "动画平涂",
+        "色块分明",
+        "cel shading",
+        "cel shaded",
+        "celshading",
+        "flat shading",
+        "anime coloring",
+        "anime screencap",
+        "anime screenshot",
+        "flat colors",
+        "cell shading",
+        "セル塗り"
+      ],
+      "models": {
+        "krea2": {
+          "cel-shaded-daytime-anime": 0.74
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "vivid",
+      "title": "鲜彩动画",
+      "group": "画风",
+      "keywords": [
+        "鲜彩动画",
+        "高饱和动画",
+        "鲜艳赛璐璐",
+        "鲜亮动画",
+        "vivid cel shading",
+        "vibrant cel shading",
+        "vibrant anime colors",
+        "vivid anime"
+      ],
+      "models": {
+        "krea2": {
+          "vivid-cel-shaded-anime": 0.72
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "water",
+      "title": "透明水彩",
+      "group": "画风",
+      "keywords": [
+        "透明水彩",
+        "日系水彩",
+        "手绘水彩",
+        "水彩",
+        "水彩画",
+        "透明水彩画",
+        "淡彩",
+        "水彩晕染",
+        "水彩质感",
+        "水彩插画",
+        "watercolor",
+        "watercolour",
+        "watercolor illustration",
+        "watercolor wash",
+        "watercolor painting",
+        "transparent watercolor",
+        "anime watercolor",
+        "水彩画風"
+      ],
+      "models": {
+        "krea2": {
+          "airy-anime-watercolor": 0.8
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "gouache",
+      "title": "复古水粉",
+      "group": "画风",
+      "keywords": [
+        "复古水粉",
+        "水粉",
+        "水粉画",
+        "水粉插画",
+        "不透明水彩",
+        "水粉质感",
+        "暖色水粉",
+        "gouache",
+        "gouache painting",
+        "opaque watercolor",
+        "retro gouache",
+        "gouache texture"
+      ],
+      "models": {
+        "krea2": {
+          "warm-gouache-anime": 0.75
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "oil",
+      "title": "印象派油画",
+      "group": "画风",
+      "keywords": [
+        "印象派油画",
+        "油画",
+        "油画质感",
+        "油彩",
+        "油画笔触",
+        "油画风",
+        "印象派",
+        "印象主义",
+        "古典油画",
+        "oil painting",
+        "oils on canvas",
+        "oil on canvas",
+        "impressionist",
+        "impressionism",
+        "painterly oil",
+        "oil paint",
+        "油絵"
+      ],
+      "models": {
+        "krea2": {
+          "hazy-sunlit-oil-painterly": 0.75
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "chibi",
+      "title": "Q版水彩",
+      "group": "画风",
+      "keywords": [
+        "Q版水彩",
+        "q版",
+        "q版插画",
+        "大头小人",
+        "可爱q版",
+        "二头身",
+        "三头身",
+        "迷你角色",
+        "chibi",
+        "super deformed",
+        "chibi art",
+        "chibi watercolor",
+        "ちびキャラ"
+      ],
+      "models": {
+        "krea2": {
+          "chibi-watercolor-pastel-anime": 0.7
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "retro",
+      "title": "怀旧动画",
+      "group": "画风",
+      "keywords": [
+        "怀旧动画",
+        "怀旧日漫",
+        "老动画",
+        "复古日漫",
+        "复古动画",
+        "90年代动画",
+        "昭和动画",
+        "昭和风",
+        "复古赛璐璐",
+        "retro anime",
+        "90s anime",
+        "vintage anime",
+        "nostalgic anime",
+        "old anime",
+        "1990s anime"
+      ],
+      "models": {
+        "krea2": {
+          "sunlit-nostalgic-anime": 0.74
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "mtp",
+      "title": "MTP 插画",
+      "group": "画风",
+      "keywords": [
+        "MTP 插画",
+        "mtp style",
+        "mtp画风",
+        "mtp illustration"
+      ],
+      "models": {
+        "krea2": {
+          "mtp": 0.58
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "back",
+      "title": "逆光",
+      "group": "光影",
+      "keywords": [
+        "逆光",
+        "背光",
+        "轮廓光",
+        "边缘光",
+        "逆光人像",
+        "侧逆光",
+        "发丝光",
+        "逆光剪影",
+        "逆光照明",
+        "逆光摄影",
+        "backlighting",
+        "backlit",
+        "backlight",
+        "back lighting",
+        "back lit",
+        "rim light",
+        "rim lighting",
+        "rimlit",
+        "edge lighting",
+        "hair light",
+        "contre jour",
+        "光の輪郭"
+      ],
+      "models": {
+        "krea2": {
+          "lighting": 0.42
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "movie",
+      "title": "电影光影",
+      "group": "光影",
+      "keywords": [
+        "电影光影",
+        "电影感",
+        "电影级光影",
+        "电影级布光",
+        "电影打光",
+        "电影光效",
+        "戏剧性光影",
+        "戏剧光",
+        "电影质感",
+        "cinematic lighting",
+        "cinematic light",
+        "cinematic shadows",
+        "film lighting",
+        "dramatic lighting",
+        "cinematographic lighting",
+        "cinematic anime",
+        "movie still",
+        "cinematic atmosphere"
+      ],
+      "models": {
+        "krea2": {
+          "lighting": 0.38,
+          "chiaroscuro": 0.28
+        }
+      },
+      "character": 0.82
+    },
+    {
+      "id": "shadow",
+      "title": "明暗对照",
+      "group": "光影",
+      "keywords": [
+        "明暗对照",
+        "伦勃朗光",
+        "伦勃朗布光",
+        "强烈明暗",
+        "明暗对比",
+        "暗调光影",
+        "明暗交界",
+        "高反差光影",
+        "强对比光影",
+        "强明暗",
+        "chiaroscuro",
+        "rembrandt lighting",
+        "dramatic shadows",
+        "high contrast lighting",
+        "deep shadows",
+        "tenebrism",
+        "low key lighting",
+        "contrast lighting"
+      ],
+      "models": {
+        "krea2": {
+          "chiaroscuro": 0.38
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "soft",
+      "title": "柔和漫射光",
+      "group": "光影",
+      "keywords": [
+        "柔和漫射光",
+        "柔光",
+        "柔和光线",
+        "柔和光照",
+        "漫射光",
+        "窗边柔光",
+        "柔和灯光",
+        "soft lighting",
+        "soft light",
+        "diffused lighting",
+        "diffuse daylight",
+        "soft window light",
+        "soft glow",
+        "diffused light"
+      ],
+      "models": {
+        "krea2": {
+          "lighting": 0.25
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "spot",
+      "title": "斑驳日光",
+      "group": "光影",
+      "keywords": [
+        "斑驳日光",
+        "树影斑驳",
+        "斑驳光影",
+        "林间光束",
+        "丁达尔效应",
+        "耶稣光",
+        "体积光",
+        "体积照明",
+        "光束穿透",
+        "dappled sunlight",
+        "dappled light",
+        "god rays",
+        "volumetric lighting",
+        "volumetric light",
+        "light shafts",
+        "sunbeams",
+        "rays of light",
+        "crepuscular rays"
+      ],
+      "models": {
+        "krea2": {
+          "lighting": 0.36
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "sunset",
+      "title": "黄昏金光",
+      "group": "光影",
+      "keywords": [
+        "黄昏金光",
+        "夕阳",
+        "黄昏",
+        "日落时分",
+        "落日余晖",
+        "夕阳西下",
+        "黄昏光影",
+        "黄金时刻",
+        "黄昏逆光",
+        "金色夕阳",
+        "夕焼け",
+        "golden hour",
+        "sunset",
+        "sunset glow",
+        "golden sunlight",
+        "amber dusk",
+        "sunset lighting",
+        "evening sun",
+        "orange sunset"
+      ],
+      "models": {
+        "krea2": {
+          "amber-dusk-anime": 0.66
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "moon",
+      "title": "月夜蓝光",
+      "group": "光影",
+      "keywords": [
+        "月夜蓝光",
+        "冷月光",
+        "月光",
+        "月色",
+        "月夜",
+        "月光照亮",
+        "月光下",
+        "月夜蓝调",
+        "moonlit",
+        "moonlight",
+        "moonlit night",
+        "blue moonlight",
+        "under the moonlight",
+        "blue hour",
+        "moonlit room"
+      ],
+      "models": {
+        "krea2": {
+          "deep-blue-nocturnal-glow": 0.55
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "neon",
+      "title": "霓虹夜光",
+      "group": "光影",
+      "keywords": [
+        "霓虹夜光",
+        "霓虹",
+        "霓虹灯",
+        "霓虹夜景",
+        "霓虹光",
+        "赛博霓虹",
+        "夜色霓虹",
+        "neon lighting",
+        "neon lights",
+        "neon glow",
+        "neon city",
+        "neon reflections",
+        "neon signs",
+        "neon night",
+        "ネオン"
+      ],
+      "models": {
+        "krea2": {
+          "dreamy-neon-twilight": 0.55
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "warm",
+      "title": "暖色灯光",
+      "group": "光影",
+      "keywords": [
+        "暖色灯光",
+        "温暖灯光",
+        "暖光",
+        "暖色调灯光",
+        "暖黄灯光",
+        "室内暖光",
+        "橘色灯光",
+        "温暖的灯光",
+        "warm lighting",
+        "warm light",
+        "warm lamplight",
+        "warm desk lamp",
+        "lamp glow",
+        "soft warm light",
+        "warm indoor lighting",
+        "warm ambient light"
+      ],
+      "models": {
+        "krea2": {
+          "lighting": 0.32
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "purple",
+      "title": "紫色轮廓光",
+      "group": "光影",
+      "keywords": [
+        "紫色轮廓光",
+        "紫色逆光",
+        "紫色霓虹",
+        "紫外光",
+        "purple backlight",
+        "violet rim light",
+        "ultraviolet glow",
+        "purple neon"
+      ],
+      "models": {
+        "krea2": {
+          "electric-violet-blacklight": 0.5
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "day",
+      "title": "晴日天光",
+      "group": "光影",
+      "keywords": [
+        "晴日天光",
+        "明媚阳光",
+        "晴空",
+        "蓝天白云",
+        "通透蓝天",
+        "晴朗夏日",
+        "晴空万里",
+        "sunny anime landscape",
+        "bright blue sky",
+        "clear blue sky",
+        "sunlit anime landscape"
+      ],
+      "models": {
+        "krea2": {
+          "sunlit-anime-vista": 0.6
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "detail",
+      "title": "细节强化",
+      "group": "质感",
+      "keywords": [
+        "细节强化",
+        "发丝细化",
+        "精细发丝",
+        "发丝高光",
+        "细碎发丝",
+        "精细线条",
+        "高光褶皱",
+        "衣物褶皱",
+        "服装褶皱",
+        "衣褶高光",
+        "衣服褶皱",
+        "材质细节",
+        "极致细节",
+        "细节增强",
+        "细腻质感",
+        "fine hair strands",
+        "individual hair strands",
+        "fine linework",
+        "intricate linework",
+        "fabric folds",
+        "cloth folds",
+        "detailed folds",
+        "detailed fabric",
+        "detailed textures",
+        "intricate details",
+        "ultra detailed",
+        "highly detailed",
+        "absurdres"
+      ],
+      "models": {
+        "krea2": {
+          "detail": 0.24
+        }
+      },
+      "character": 0.78
+    },
+    {
+      "id": "pencil",
+      "title": "彩铅手绘",
+      "group": "质感",
+      "keywords": [
+        "彩铅手绘",
+        "彩铅",
+        "铅笔彩绘",
+        "彩色铅笔",
+        "彩铅画",
+        "colored pencil",
+        "coloured pencils",
+        "colored pencils",
+        "pencil crayon",
+        "pencil drawing"
+      ],
+      "models": {
+        "krea2": {
+          "dreamy-colored-pencil-pastoral": 0.72
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "line",
+      "title": "手绘涂鸦",
+      "group": "质感",
+      "keywords": [
+        "手绘涂鸦",
+        "涂鸦线稿",
+        "涂鸦风",
+        "随手涂鸦",
+        "手绘线稿",
+        "doodle",
+        "cute doodle",
+        "doodle art",
+        "sketchy line art"
+      ],
+      "models": {
+        "krea2": {
+          "cute-lineart-doodle": 0.68
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "blur",
+      "title": "散景光斑",
+      "group": "质感",
+      "keywords": [
+        "散景光斑",
+        "背景散景",
+        "镜头散景",
+        "焦外光斑",
+        "红色散景",
+        "霓虹散景",
+        "bokeh",
+        "bokeh lights",
+        "city bokeh",
+        "out of focus lights",
+        "bokeh background"
+      ],
+      "models": {
+        "krea2": {
+          "crimson-bokeh-glow": 0.38
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "pastel",
+      "title": "柔粉低饱和",
+      "group": "色彩",
+      "keywords": [
+        "柔粉低饱和",
+        "马卡龙色",
+        "柔和粉彩",
+        "浅色粉彩",
+        "浅粉色调",
+        "粉彩色调",
+        "pastel palette",
+        "pastel colors",
+        "soft pastels",
+        "pastel pink palette",
+        "pastel hues"
+      ],
+      "models": {
+        "krea2": {
+          "dreamy-pastel-haze": 0.5
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "muted",
+      "title": "低饱和胶片",
+      "group": "色彩",
+      "keywords": [
+        "低饱和胶片",
+        "低饱和",
+        "低饱和度",
+        "莫兰迪",
+        "莫兰迪色",
+        "灰调",
+        "复古胶片",
+        "胶片感",
+        "胶片颗粒",
+        "褪色胶片",
+        "film grain",
+        "35mm film",
+        "analog film",
+        "muted colors",
+        "muted palette",
+        "desaturated",
+        "low saturation",
+        "muted color palette",
+        "faded film"
+      ],
+      "models": {
+        "krea2": {
+          "airy-film-pastel": 0.42
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "candy",
+      "title": "糖果色",
+      "group": "色彩",
+      "keywords": [
+        "糖果色",
+        "糖果配色",
+        "糖果色系",
+        "糖果色调",
+        "candy colors",
+        "candy palette",
+        "bubblegum palette",
+        "candy colored"
+      ],
+      "models": {
+        "krea2": {
+          "bright-candy-pastel": 0.56
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "steel",
+      "title": "银灰单色",
+      "group": "色彩",
+      "keywords": [
+        "银灰单色",
+        "灰度插画",
+        "单色绘画",
+        "银色单色",
+        "monochromatic painting",
+        "monochrome painting",
+        "silver monochrome",
+        "grayscale painting"
+      ],
+      "models": {
+        "krea2": {
+          "silver-monochrome-painterly": 0.58
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "coldwarm",
+      "title": "冷暖对照",
+      "group": "色彩",
+      "keywords": [
+        "冷暖对照",
+        "冷暖对比",
+        "蓝橙对比",
+        "蓝橙色调",
+        "蓝橙配色",
+        "青橙色调",
+        "teal and orange",
+        "blue and amber",
+        "warm cool contrast",
+        "warm and cool contrast",
+        "blue and orange lighting"
+      ],
+      "models": {
+        "krea2": {
+          "blue-fog-amber-glow": 0.53
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "desk",
+      "title": "深夜归家",
+      "group": "组合",
+      "keywords": [
+        "深夜归家",
+        "深夜电脑桌",
+        "深夜桌灯",
+        "深夜宿舍",
+        "深夜工位",
+        "深夜书桌",
+        "深夜回家",
+        "深夜台灯",
+        "电脑桌夜景",
+        "宿舍夜景",
+        "夜间桌灯",
+        "gemini welcome back",
+        "midnight desk",
+        "late night desk",
+        "desk at midnight",
+        "dorm room at midnight",
+        "desk light at night",
+        "working late at night"
+      ],
+      "models": {
+        "krea2": {
+          "rella": 0.5,
+          "lighting": 0.36,
+          "detail": 0.24
+        }
+      },
+      "character": 0.85
+    },
+    {
+      "id": "deskshade",
+      "title": "夜窗厚涂",
+      "group": "组合",
+      "keywords": [
+        "夜窗厚涂",
+        "夜窗光影",
+        "夜间厚涂",
+        "暗调厚涂",
+        "midnight chiaroscuro",
+        "night window painting",
+        "nocturnal portrait"
+      ],
+      "models": {
+        "krea2": {
+          "paint": 0.48,
+          "chiaroscuro": 0.38
+        }
+      },
+      "character": 0.85
+    },
+    {
+      "id": "manhwa-light",
+      "title": "韩漫夜景",
+      "group": "组合",
+      "keywords": [
+        "韩漫夜景",
+        "韩漫夜色",
+        "夜景韩漫",
+        "manhwa night scene",
+        "manhwa at night",
+        "korean webtoon at night"
+      ],
+      "models": {
+        "krea2": {
+          "soft-pastel-manhwa": 0.65,
+          "lighting": 0.35
+        }
+      },
+      "character": 0.85
+    },
+    {
+      "id": "mist",
+      "title": "薄雾动画电影",
+      "group": "组合",
+      "keywords": [
+        "薄雾动画电影",
+        "雾中动漫",
+        "清晨薄雾",
+        "雾气弥漫",
+        "雾中电影",
+        "misty anime",
+        "misty anime cinematic",
+        "misty morning",
+        "cinematic mist",
+        "anime film still"
+      ],
+      "models": {
+        "krea2": {
+          "misty-anime-cinematic": 0.8
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "slice",
+      "title": "温馨日常",
+      "group": "组合",
+      "keywords": [
+        "温馨日常",
+        "温馨插画",
+        "治愈系",
+        "温馨日系",
+        "治愈日常",
+        "日系日常",
+        "cozy slice of life",
+        "cozy anime",
+        "healing anime",
+        "warm painterly anime",
+        "wholesome slice of life"
+      ],
+      "models": {
+        "krea2": {
+          "warm-painterly-anime": 0.8
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "summer",
+      "title": "夏日午后",
+      "group": "组合",
+      "keywords": [
+        "夏日午后",
+        "夏日阳光",
+        "夏天的午后",
+        "午后阳光",
+        "夏日校园",
+        "夏日插画",
+        "summer afternoon",
+        "sunny afternoon",
+        "summer sunlight",
+        "sunlit classroom"
+      ],
+      "models": {
+        "krea2": {
+          "sunlit-painterly-anime": 0.62,
+          "lighting": 0.26
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "noir",
+      "title": "琥珀黑色电影",
+      "group": "组合",
+      "keywords": [
+        "琥珀黑色电影",
+        "黑色电影",
+        "暗金色调",
+        "琥珀逆光",
+        "film noir",
+        "amber noir",
+        "noir lighting",
+        "amber chiaroscuro"
+      ],
+      "models": {
+        "krea2": {
+          "amber-noir-chiaroscuro": 0.6
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "night",
+      "title": "夜雨街景",
+      "group": "组合",
+      "keywords": [
+        "夜雨街景",
+        "雨夜",
+        "雨中霓虹",
+        "夜雨",
+        "雨夜街景",
+        "雨夜城市",
+        "rainy night",
+        "rain soaked street",
+        "rainy neon street",
+        "wet night street"
+      ],
+      "models": {
+        "krea2": {
+          "neon-nocturne-gouache": 0.52,
+          "lighting": 0.3
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "cover",
+      "title": "霓虹漫画封面",
+      "group": "组合",
+      "keywords": [
+        "霓虹漫画封面",
+        "漫画封面",
+        "红黑漫画",
+        "霓虹封面",
+        "manga cover",
+        "neon manga",
+        "comic book cover"
+      ],
+      "models": {
+        "krea2": {
+          "crimson-neon-manga-cover": 0.68
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "dark",
+      "title": "暗色漫画逆光",
+      "group": "组合",
+      "keywords": [
+        "暗色漫画逆光",
+        "漫画逆光",
+        "暗黑漫画",
+        "backlit manga",
+        "dark manga",
+        "dramatic manga lighting"
+      ],
+      "models": {
+        "krea2": {
+          "dark-manga-backlit": 0.64
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "lantern",
+      "title": "蓝夜灯火",
+      "group": "组合",
+      "keywords": [
+        "蓝夜灯火",
+        "灯笼夜景",
+        "夜晚花灯",
+        "灯火阑珊",
+        "夜市灯光",
+        "paper lanterns at night",
+        "lantern glow",
+        "lantern festival at night"
+      ],
+      "models": {
+        "krea2": {
+          "cobalt-nightglow-lantern": 0.6
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "photo",
+      "title": "日光剧场版",
+      "group": "组合",
+      "keywords": [
+        "日光剧场版",
+        "动画剧场版",
+        "剧场版动画",
+        "剧场版质感",
+        "电影级动画",
+        "cinematic daylight anime",
+        "sunlit cinematic anime",
+        "anime movie lighting"
+      ],
+      "models": {
+        "krea2": {
+          "sunlit-cinematic-anime": 0.6
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "amber",
+      "title": "暖调绘本",
+      "group": "组合",
+      "keywords": [
+        "暖调绘本",
+        "暖调绘画",
+        "暖色手绘",
+        "暖色绘本",
+        "amber wash",
+        "warm painterly wash",
+        "golden storybook"
+      ],
+      "models": {
+        "krea2": {
+          "warm-painterly-amber-wash": 0.6
+        }
+      },
+      "character": 0.8
+    }
+  ]
+}

@@ -1,0 +1,284 @@
+import hashlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from comic_workflow import style_download
+from comic_workflow.style_presets import Catalog, FAMILIES, plan
+
+KREA = "krea2_turbo_fp8_scaled.safetensors"
+MOSS = "moss_image_sft_bf16.safetensors"
+
+
+class RecipeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = Catalog(user_dir=None)
+
+    def test_catalog_integrity(self):
+        self.assertGreaterEqual(len(self.c.words), 600)
+        for key, a in self.c.assets.items():
+            if "source" in a:
+                self.assertIn(a["source"], self.c.sources)
+                self.assertRegex(a["sha256"], r"^[0-9a-f]{64}$")
+                self.assertTrue(a["file"].endswith(".safetensors"))
+        for r in self.c.recipes.values():
+            for family, params in r["models"].items():
+                for key in params:
+                    self.assertEqual(self.c.assets[key]["family"], family)
+            for kw in r["keywords"]:
+                self.assertIn(r["id"], self.c.match(kw), kw)
+
+    def test_context(self):
+        self.assertEqual(
+            set(self.c.match("韩漫、日系半厚涂, (RIM_LIGHT:1.2), 褶皱, rim-light")),
+            {"kr", "semi", "back"},
+        )
+        self.assertEqual(
+            set(self.c.match("不要逆光、厚涂，改成水彩。Negative prompt: manhwa")),
+            {"water"},
+        )
+        self.assertEqual(
+            self.c.match(
+                "no watercolor, avoid rim light, not manga, (韩漫:0), <lora:manhwa:0.9>"
+            ),
+            {},
+        )
+        self.assertEqual(
+            set(self.c.match("without film grain but Korean webtoon, backlighting")),
+            {"kr", "back"},
+        )
+        self.assertEqual(
+            self.c.match(
+                "light, night, paintbrush, backlitten, manhwarrior, thumbnail"
+            ),
+            {},
+        )
+        self.assertEqual(
+            set(self.c.match("半厚涂，韩漫夜景，半厚涂")), {"semi", "manhwa-light"}
+        )
+
+    def test_bind_and_plan(self):
+        paths = [
+            "krea2/画风/Krea2Rella_c1-st8000.safetensors",
+            "krea2/画风/v67Lighting_v1.safetensors",
+            "krea2/画风/Detailer-KREA2.safetensors",
+        ]
+        binding = self.c.bind("krea2", paths + ["anime/v67Lighting_v1.safetensors"])
+        self.assertEqual(self.c.bind("moss_image", paths), {})
+        self.assertNotIn(
+            "lighting",
+            self.c.bind("krea2", paths + ["krea2/b/v67Lighting_v1.safetensors"]),
+        )
+        for text in ("深夜归家, 逆光，日漫，逆光", "日漫，逆光，深夜归家"):
+            result = plan(self.c, "krea2", binding, self.c.match(text))
+            self.assertEqual(result.weights, dict(zip(paths, [0.64, 0.42, 0.24])))
+            self.assertEqual(len(result.owners[paths[0]]), 2)
+        result = plan(
+            self.c,
+            "krea2",
+            binding,
+            ["desk", "kr", "paint"],
+            ["back"],
+            ["paint"],
+            [paths[2]],
+            [paths[0]],
+        )
+        self.assertEqual(result.weights, {paths[1]: 0.42})
+        self.assertEqual(result.missing, ["soft-pastel-manhwa"])
+        self.assertEqual(result.blocked, [paths[2]])
+        result = plan(
+            self.c, "krea2", binding, ["desk"], ["back"], manual=["A", "B", "C", "D"]
+        )
+        self.assertEqual(result.weights, {paths[1]: 0.42})
+        self.assertEqual(len(result.overflow), 2)
+        self.assertEqual(plan(self.c, "anime", {}, ["kr"]).unsupported, ["kr"])
+
+    def test_user_packs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            r = dict(
+                id="my",
+                title="青色天空",
+                group="我的组合",
+                keywords=["蓝色绘本"],
+                models={"anime": {"anime/画风/sky.safetensors": 0.52}},
+            )
+            (d / "pack.json").write_text(json.dumps(r))
+            (d / "bad.json").write_text("[]")
+            (d / "invalid.json").write_text(
+                json.dumps(dict(r, id="bad", models={"anime": {"../a": 1}}))
+            )
+            c = Catalog(user_dir=d)
+            self.assertEqual(len(c.errors), 2)
+            b = c.bind("anime", ["anime/画风/sky.safetensors"])
+            self.assertEqual(
+                plan(c, "anime", b, c.match("蓝色绘本")).weights, r["models"]["anime"]
+            )
+
+    def test_download_never_overwrites_and_cleans_partials(self):
+        payload = b"test only"
+        c = Catalog(user_dir=None)
+        key = "soft-pastel-manhwa"
+        asset = c.assets[key]
+        asset.update(bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(style_download, "Catalog", return_value=c),
+            patch.object(
+                style_download,
+                "urlopen",
+                side_effect=[
+                    io.BytesIO(b"bad"),
+                    io.BytesIO(payload),
+                    io.BytesIO(payload),
+                ],
+            ),
+            patch.object(
+                style_download,
+                "inspect_lora",
+                side_effect=[{"family": "Anima"}, {"family": "Krea2"}],
+            ),
+        ):
+            root = Path(tmp)
+            for _ in range(2):
+                with self.assertRaises(ValueError):
+                    style_download.download_assets([key], root=root)
+                self.assertFalse(list(root.rglob("*.part")))
+                self.assertFalse(list(root.rglob("*.safetensors")))
+            (file,) = style_download.download_assets([key, key], root=root)
+            file.write_bytes(b"existing")
+            with self.assertRaises(ValueError):
+                style_download.download_assets([key], root=root)
+            self.assertEqual(file.read_bytes(), b"existing")
+
+
+class PickerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        from comic_workflow.qt_app.prompt_page import PromptStudioPage
+
+        cls.qt = QApplication.instance() or QApplication([])
+        cls.page_cls = PromptStudioPage
+
+    def setUp(self):
+        from comic_workflow.app_core import UIStateStore
+
+        self.temp = tempfile.TemporaryDirectory()
+        self.app = Mock()
+        self.app.ui_state = UIStateStore(Path(self.temp.name) / "state.json")
+        self.app.wardrobe_catalog.return_value = {}
+        self.app.characters_data.return_value = {}
+        self.app.action.return_value = {}
+        self.c = Catalog(user_dir=None)
+        self.paths = {
+            k: a["family"] + "/画风/" + a["file"] for k, a in self.c.assets.items()
+        }
+        self.paths["role"] = "krea2/角色/Test.safetensors"
+        self.opts = {
+            "comfy": {"checkpoints": [KREA, MOSS], "loras": list(self.paths.values())},
+            "diffusion_models": {
+                KREA: {"family": "krea2"},
+                MOSS: {"family": "moss_image"},
+            },
+            "lora_inspection": {
+                path: {"family": FAMILIES[path.split("/")[0]]}
+                for path in self.paths.values()
+            },
+            "lora_labels": {
+                f: {"trigger_words": "trigger_" + k} for k, f in self.paths.items()
+            },
+        }
+        self.app.drawing_options.return_value = self.opts
+        self.w = self.page_cls(self.app)
+        self.w.refresh_gallery = Mock()
+        self.w.load_session()
+        self.p = self.w._styles
+        self.rows = self.w._selected_loras
+
+    def tearDown(self):
+        self.w._draft_timer.stop()
+        self.p.timer.stop()
+        self.w.deleteLater()
+        self.qt.processEvents()
+        self.temp.cleanup()
+
+    def test_draw_flushes_and_silent_triggers(self):
+        self.w.positive.setPlainText("深夜归家，逆光，日系插画")
+        self.w.negative.setPlainText("韩漫")
+        self.w._start_draw(queued=True)
+        req = self.app.action.call_args.args[0]
+        self.assertEqual(req["action"], "queue_prompt")
+        self.assertEqual(req["text"], "深夜归家，逆光，日系插画")
+        self.assertEqual(
+            {r["file"]: r["weight"] for r in req["loras"]},
+            {
+                self.paths["rella"]: 0.64,
+                self.paths["lighting"]: 0.42,
+                self.paths["detail"]: 0.24,
+            },
+        )
+        self.assertEqual(len(req["loras"]), 3)
+        self.assertEqual(self.w._final_preview.toPlainText().count("trigger_rella"), 1)
+        self.assertNotIn("trigger_", self.w.positive.toPlainText())
+
+    def test_manual_drop_weight_and_draft(self):
+        self.w.positive.setPlainText("韩漫，逆光")
+        self.p.flush()
+        a, b = self.paths["soft-pastel-manhwa"], self.paths["lighting"]
+        self.rows[b].weight.setValue(0.27)
+        self.rows[a].check.setChecked(False)
+        self.w.positive.setPlainText("韩漫，逆光，夜雨")
+        self.p.flush()
+        self.assertNotIn(a, self.rows)
+        self.assertEqual(self.rows[b].weight.value(), 0.27)
+        self.p.toggle("jp", True)
+        self.w._save_draft()
+        self.w.load_session()
+        self.assertNotIn(a, self.rows)
+        self.assertEqual(self.rows[b].weight.value(), 0.27)
+        self.w.positive.clear()
+        self.p.flush()
+        self.assertEqual(set(self.rows), {b, self.paths["rella"]})
+        self.w._clear_all()
+        self.assertFalse(self.rows)
+        self.w._undo_clear()
+        self.assertEqual(set(self.rows), {b, self.paths["rella"]})
+        self.p.toggle("jp", False)
+        self.assertEqual(set(self.rows), {b})
+
+    def test_model_switch_and_manual_priority(self):
+        self.w._add_selected_lora(self.paths["role"], weight=0.91)
+        self.w.positive.setPlainText("日漫，逆光，厚涂，水彩，韩漫，霓虹，发丝细化")
+        self.p.flush()
+        self.assertEqual(len(self.rows), 5)
+        self.assertIn(self.paths["role"], self.rows)
+        self.assertIn("角色", self.p.summary.text())
+        self.assertTrue(self.p.current.overflow)
+        self.w.model_combo.setCurrentIndex(self.w.model_combo.findData(MOSS))
+        self.assertFalse(self.rows)
+        self.p.auto.setChecked(False)
+        self.assertFalse(self.rows)
+
+    def test_picker_check_and_filter(self):
+        from comic_workflow.qt_app.style_panel import StyleDialog, CHECK, UNCHECK
+
+        dialog = StyleDialog(self.p)
+        dialog.search.setText("soft-pastel-manhwa")
+        dialog.list.item(0).setCheckState(CHECK)
+        self.assertIn("kr", self.p.pinned)
+        self.assertIn(self.paths["soft-pastel-manhwa"], self.rows)
+        dialog.list.item(0).setCheckState(UNCHECK)
+        self.w.positive.setPlainText("韩漫")
+        self.p.flush()
+        self.assertFalse(self.rows)
+        dialog.reset()
+        self.assertIn(self.paths["soft-pastel-manhwa"], self.rows)
+        dialog.close()
+        dialog.deleteLater()

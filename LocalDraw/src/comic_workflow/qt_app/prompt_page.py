@@ -42,6 +42,7 @@ from ..character_prompt_cleanup import default_visual_prompt
 from ..clothing_policy import resolve_selections
 from ..repository import PROMPT_WORKSPACE_ID
 from .icons import icon_pixmap, studio_icon
+from .style_panel import StylePanel
 from .motion import fade_widget_in
 from .theme import current_theme, tokens
 from .widgets import (
@@ -925,6 +926,9 @@ class PromptStudioPage(QWidget):
         lh.addWidget(open_ldir)
         il.addLayout(lh)
 
+        self._styles = StylePanel(self)
+        il.addWidget(self._styles)
+
         self._lora_empty = QLabel("未选 LoRA")
         self._lora_empty.setObjectName("Muted")
         il.addWidget(self._lora_empty)
@@ -1547,6 +1551,7 @@ class PromptStudioPage(QWidget):
                     self._add_selected_character(card, prompt_text=c.get("prompt"), auto_lora=False)
 
             self._clear_selected_loras()
+            self._styles.restore(saved.get("style_presets"))
             available_loras = {
                 str(x).replace("\\", "/")
                 for x in ((self._drawing_opts.get("comfy") or {}).get("loras") or [])
@@ -1636,6 +1641,7 @@ class PromptStudioPage(QWidget):
             if not f.startswith(target_dir + "/") or info.get("family") != target_fam:
                 self._remove_selected_lora(f)
 
+        self._styles.rebind()
         self._refresh_lora_search_list()
         self._on_input_changed()
 
@@ -1704,10 +1710,12 @@ class PromptStudioPage(QWidget):
         file = item.data(Qt.ItemDataRole.UserRole)
         if not file:
             return
+        self._styles.make_room()
         if len(self._selected_loras) >= 5:
             self.notify_requested.emit("最多选择 5 个 LoRA", True)
             return
         self._add_selected_lora(file)
+        self._styles.refresh()
         self._lora_search.clear()
         self._refresh_lora_search_list()
         self._on_input_changed()
@@ -1763,7 +1771,8 @@ class PromptStudioPage(QWidget):
             detail_tag=lora_detail_tag(file) if same_base else "",
         )
         row.changed.connect(self._on_lora_row_changed)
-        row.removed.connect(self._remove_selected_lora)
+        row.removed.connect(self._styles.drop_row)
+        row.weight.valueChanged.connect(lambda _value, f=file: self._styles.edit_weight(f))
         row.favorite_toggled.connect(self._toggle_favorite_lora)
         row.insert_trigger_requested.connect(lambda f: self._insert_lora_trigger(f, silent=False))
         row.trigger_edited.connect(self._on_lora_trigger_edited)
@@ -1798,8 +1807,9 @@ class PromptStudioPage(QWidget):
         self._on_input_changed()
 
     def _on_lora_row_changed(self) -> None:
-        for f, row in self._selected_loras.items():
-            self.app.ui_state.remember_lora_weight(f, row.weight.value())
+        row = self.sender()
+        if isinstance(row, _SelectedLoraRow):
+            self.app.ui_state.remember_lora_weight(row.file, row.weight.value())
         self._on_input_changed()
 
     def _save_lora_label(self, file: str, info: dict, weight: float) -> None:
@@ -1893,9 +1903,12 @@ class PromptStudioPage(QWidget):
                 and f.startswith(target_dir + "/")
                 and (insp.get(f) or {}).get("family") == target_fam
             ]
+            if owned and not any(f in self._selected_loras for f in owned):
+                self._styles.make_room()
             if owned and len(self._selected_loras) < 5:
                 pref = next((f for f in owned if labels[f].get("preferred")), owned[0])
                 self._add_selected_lora(pref)
+                self._styles.refresh()
                 self._refresh_lora_search_list()
 
     def _remove_selected_character(self, cid: str) -> None:
@@ -2048,12 +2061,14 @@ class PromptStudioPage(QWidget):
         self._draft_timer.start()
 
     def _save_draft(self) -> None:
+        self._styles.flush()
         key = (
             self._session_pid
             if (self._session_pid and not self._session_pid.startswith("tmp-") and self._session_pid != PROMPT_WORKSPACE_ID)
             else "new"
         )
         draft = {
+            "style_presets": self._styles.state(),
             "text": self.positive.toPlainText(),
             "negative": self.negative.toPlainText(),
             "checkpoint": self._current_checkpoint(),
@@ -2076,7 +2091,9 @@ class PromptStudioPage(QWidget):
         self._draft_lbl.setText("已保存 · " + datetime.now().strftime("%H:%M"))
 
     def _clear_all(self) -> None:
+        self._styles.flush()
         self._cleared_backup = {
+            "style_presets": self._styles.state(),
             "pos": self.positive.toPlainText(),
             "neg": self.negative.toPlainText(),
             "chars": [(cid, r.prompt_edit.toPlainText()) for cid, r in self._selected_chars.items()],
@@ -2087,6 +2104,8 @@ class PromptStudioPage(QWidget):
         self.negative.clear()
         self._clear_selected_chars()
         self._clear_selected_loras()
+        self._styles.restore({"auto": self._styles.auto.isChecked()})
+        self._styles.rebind()
         self._undo_clear_btn.setVisible(True)
         self._refresh_char_search_list()
         self._refresh_lora_search_list()
@@ -2104,6 +2123,8 @@ class PromptStudioPage(QWidget):
         for f, w in b["loras"]:
             self._add_selected_lora(f, weight=w, insert_trigger=False)
         self._auto_inserted_triggers = dict(b.get("triggers") or {})
+        self._styles.restore(b.get("style_presets"))
+        self._styles.rebind()
         self._undo_clear_btn.setVisible(False)
         self._refresh_char_search_list()
         self._refresh_lora_search_list()
@@ -2175,6 +2196,7 @@ class PromptStudioPage(QWidget):
             if not self._apply_json_to_fields():
                 self.notify_requested.emit(self._json_err.text() or "JSON 格式错误", True)
                 return
+        self._styles.flush()
         text = self.positive.toPlainText().strip()
         if not text:
             self.notify_requested.emit("请先填写正向提示词", True)
