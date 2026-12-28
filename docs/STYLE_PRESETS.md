@@ -38,4 +38,6 @@ Krea 2 的可下载项来自 [ilkerzgi 的 ComfyUI 风格权重](https://hugging
 
 ## 验证范围
 
+MOSS-Image 使用 [axiomofmind 的动画、动漫、摄影、水粉及波普权重](https://huggingface.co/axiomofmind/models?search=moss-image)及 [Kandoo 的印象派权重](https://huggingface.co/Kandoo/MOSS-Image-Impressionism-LoRA)。6 个文件均核对过来源、校验值和架构。已检查工作流，不含实图评测。标有「近似搭配」的预设使用通用权重组合来尝试相应效果。
+
 Krea 2 Turbo FP8 在 RTX 4080 上用相同正向描述、种子 495372、1024 × 640、Euler / Simple、8 步、CFG 1 做了 16 张对照。包括原始底模、日系插画、厚涂、深夜归家、夜窗厚涂、韩漫、水彩、黑白漫画、条漫、雾景和几组叠加。单个种子只用于观察风格变化。其他权重和角色建议仍需结合自己的图调整。

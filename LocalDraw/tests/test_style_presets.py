@@ -262,9 +262,53 @@ class PickerTests(unittest.TestCase):
         self.assertIn("角色", self.p.summary.text())
         self.assertTrue(self.p.current.overflow)
         self.w.model_combo.setCurrentIndex(self.w.model_combo.findData(MOSS))
-        self.assertFalse(self.rows)
+        self.assertTrue(self.rows)
+        self.assertTrue(all(f.startswith("moss_image/") for f in self.rows))
         self.p.auto.setChecked(False)
         self.assertFalse(self.rows)
+
+    def test_moss_aliases_and_trigger_precedence(self):
+        f = self.paths["m-gouache"]
+        old = "moss_image/画风/复古水粉_版本273279009.safetensors"
+        self.assertEqual(self.c.bind("moss_image", [old])["m-gouache"], old)
+        del self.opts["lora_labels"][f]
+        self.w.model_combo.setCurrentIndex(self.w.model_combo.findData(MOSS))
+        self.w.positive.setPlainText("水粉，日漫，温馨日常")
+        self.p.flush()
+        self.assertEqual(set(self.rows), {f, self.paths["m-anime"]})
+        self.assertEqual(self.rows[f].weight.value(), 0.94)
+        self.assertEqual(self.rows[f].trigger_edit.text(), "moss_vgouache_style")
+        self.assertEqual(
+            self.rows[self.paths["m-anime"]].trigger_edit.text(), "trigger_m-anime"
+        )
+        self.assertEqual(
+            self.w._final_preview.toPlainText().count("moss_vgouache_style"), 1
+        )
+        self.assertEqual(self.w.positive.toPlainText(), "水粉，日漫，温馨日常")
+
+    def test_moss_graph_only_uses_moss(self):
+        from comic_workflow.prompt_models import defaults, graph
+
+        self.w.model_combo.setCurrentIndex(self.w.model_combo.findData(MOSS))
+        self.w.positive.setPlainText("韩漫，印象派油画，赛璐璐")
+        self.w._start_draw(queued=True)
+        request = self.app.action.call_args.args[0]
+        g = graph(
+            MOSS,
+            "art",
+            "",
+            1,
+            dict(defaults(MOSS), width=1024, height=640),
+            request["loras"],
+        )
+        actual = {
+            n["inputs"]["lora_name"]
+            for n in g.values()
+            if n["class_type"] == "LoraLoader"
+        }
+        self.assertEqual(
+            actual, {self.paths[k] for k in ("m-anime", "m-oil", "m-photo")}
+        )
 
     def test_picker_check_and_filter(self):
         from comic_workflow.qt_app.style_panel import StyleDialog, CHECK, UNCHECK

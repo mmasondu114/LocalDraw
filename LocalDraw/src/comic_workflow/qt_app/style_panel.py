@@ -164,6 +164,12 @@ class StylePanel(QWidget):
         self.bindings = self.catalog.bind(
             self.family, page._family_loras_for(cp) if cp else []
         )
+        # Supply publisher hints to LocalDraw's existing resolver, without touching saved labels.
+        labels = page._drawing_opts.setdefault("lora_labels", {})
+        for key, file in self.bindings.items():
+            trigger = self.catalog.assets.get(key, {}).get("trigger")
+            if trigger and file not in labels:
+                labels[file] = {"source_trained_words": [trigger]}
         self.managed.intersection_update(page._selected_loras)
         self.refresh(notify=False)
 
@@ -360,7 +366,9 @@ class StyleDialog(QDialog):
         outer.addLayout(body, 1)
         self.list = QListWidget()
         self.list.setMinimumWidth(295)
-        self.list.setStyleSheet("QListWidget::item { min-height: 30px; padding: 3px 6px; }")
+        self.list.setStyleSheet(
+            "QListWidget::item { min-height: 30px; padding: 3px 6px; }"
+        )
         self.list.setAlternatingRowColors(True)
         body.addWidget(self.list, 5)
         frame = QFrame()
@@ -479,6 +487,8 @@ class StyleDialog(QDialog):
         model = r["models"].get(p.family, {})
         lines = []
         self.pending = []
+        if p.family in r.get("approximate", ()):
+            lines.append("近似搭配 · 该底模没有对应的专用权重")
         if rid in p.hits:
             lines.append("提示词命中「" + p.hits[rid] + "」")
         if not model:

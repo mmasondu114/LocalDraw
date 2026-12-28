@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 REPO = "mmasondu114/LocalDraw"
 RELEASES = f"https://github.com/{REPO}/releases/latest"
 

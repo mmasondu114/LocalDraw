@@ -3,6 +3,30 @@
     "ilkerzgi": {
       "repo": "ilkerzgi/fal-Krea-2-Style-LoRAs",
       "revision": "0b64a72e1a3fb070d716f99763724f7cebd3e3a2"
+    },
+    "m-3d": {
+      "repo": "axiomofmind/Moss-image-animated-lora",
+      "revision": "b2ba71a4b0e773209603d13b8fc603d4b0ea319b"
+    },
+    "m-photo": {
+      "repo": "axiomofmind/Moss-image-beauty-lora",
+      "revision": "967ff12a0cb59fe0db0662f1d8942a38197d6620"
+    },
+    "m-oil": {
+      "repo": "Kandoo/MOSS-Image-Impressionism-LoRA",
+      "revision": "5941252a5095f9be551b708419f7df2078d57864"
+    },
+    "m-gouache": {
+      "repo": "axiomofmind/Moss-image-gouache-lora",
+      "revision": "63f1d3fa77623c5198714f43f33be30632b9cb44"
+    },
+    "m-pop": {
+      "repo": "axiomofmind/Moss-image-psychedelic-lora",
+      "revision": "3482e5226f462b7c14319cc79167ed6d894ded71"
+    },
+    "m-anime": {
+      "repo": "axiomofmind/Moss-image-anime-lora",
+      "revision": "38fa56fa567b70412828ac67c050a4c2c1a5c40a"
     }
   },
   "assets": {
@@ -293,6 +317,82 @@
     "mtp": {
       "file": "MTP_Style_000005000.safetensors",
       "family": "krea2"
+    },
+    "m-anime": {
+      "file": "MOSS-Image-Anime-LoRA-ComfyUI.safetensors",
+      "family": "moss_image",
+      "aliases": [
+        "青年动漫_版本4156929467.safetensors",
+        "青年动漫_Anime.safetensors"
+      ],
+      "source": "m-anime",
+      "path": "MOSS-Image-Anime-LoRA-ComfyUI.safetensors",
+      "bytes": 74379584,
+      "sha256": "6661f88183757c7be9044578d3907335d6abe83a736995bd502b78db2c5b83cf",
+      "trigger": "anime character"
+    },
+    "m-oil": {
+      "file": "moss-image-impressionism-lora.safetensors",
+      "family": "moss_image",
+      "aliases": [
+        "印象派油画_版本960106401.safetensors",
+        "印象派油画_Impressionism.safetensors"
+      ],
+      "source": "m-oil",
+      "path": "moss-image-impressionism-lora.safetensors",
+      "bytes": 74470552,
+      "sha256": "c8cff3df16db40b1f17daa195c2d18256085d728394533c0a6c958d43b08ea17"
+    },
+    "m-3d": {
+      "file": "MOSS-Image-Animated-LoRA-ComfyUI.safetensors",
+      "family": "moss_image",
+      "aliases": [
+        "三维动画_版本3522687483.safetensors",
+        "3D动画_Animated.safetensors"
+      ],
+      "source": "m-3d",
+      "path": "MOSS-Image-Animated-LoRA-ComfyUI.safetensors",
+      "bytes": 74379584,
+      "sha256": "a99173f545271dcd43bbb79483c60feceab447b80841d2391936a60672e41934"
+    },
+    "m-pop": {
+      "file": "MOSS-Image-Psychedelic-LoRA-ComfyUI.safetensors",
+      "family": "moss_image",
+      "aliases": [
+        "迷幻波普_版本3466868203.safetensors",
+        "迷幻波普_Psychedelic.safetensors"
+      ],
+      "source": "m-pop",
+      "path": "MOSS-Image-Psychedelic-LoRA-ComfyUI.safetensors",
+      "bytes": 74379584,
+      "sha256": "43584190c0d0ba4d3ef124c78bf5ddb1ecc942a6d872b79134a1b2d1bd5dec8a",
+      "trigger": "moss_psychpop_style"
+    },
+    "m-photo": {
+      "file": "MOSS-Image-Beauty-LoRA-ComfyUI.safetensors",
+      "family": "moss_image",
+      "aliases": [
+        "人像摄影_版本428228308.safetensors",
+        "人像摄影_Beauty.safetensors"
+      ],
+      "source": "m-photo",
+      "path": "MOSS-Image-Beauty-LoRA-ComfyUI.safetensors",
+      "bytes": 74379584,
+      "sha256": "cc180d2bd0344551228d3e2def01f1e0f51896bf94f406c4e378cdfe8b1210b4",
+      "trigger": "moss_beauty_style"
+    },
+    "m-gouache": {
+      "file": "MOSS-Image-Gouache-LoRA-ComfyUI.safetensors",
+      "family": "moss_image",
+      "aliases": [
+        "复古水粉_版本273279009.safetensors",
+        "复古水粉_Gouache.safetensors"
+      ],
+      "source": "m-gouache",
+      "path": "MOSS-Image-Gouache-LoRA-ComfyUI.safetensors",
+      "bytes": 74379584,
+      "sha256": "136736fd02a932068982a2211f3010ca579d0186a784b37af592020eb947cedf",
+      "trigger": "moss_vgouache_style"
     }
   },
   "presets": [
@@ -331,6 +431,9 @@
       "models": {
         "krea2": {
           "rella": 0.64
+        },
+        "moss_image": {
+          "m-anime": 0.9
         }
       },
       "character": 0.8
@@ -366,9 +469,16 @@
       "models": {
         "krea2": {
           "soft-pastel-manhwa": 0.8
+        },
+        "moss_image": {
+          "m-anime": 0.68,
+          "m-photo": 0.25
         }
       },
-      "character": 0.85
+      "character": 0.85,
+      "approximate": [
+        "moss_image"
+      ]
     },
     {
       "id": "webtoon",
@@ -392,9 +502,16 @@
       "models": {
         "krea2": {
           "inked-webtoon-daylight": 0.8
+        },
+        "moss_image": {
+          "m-anime": 0.78,
+          "m-gouache": 0.14
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "moss_image"
+      ]
     },
     {
       "id": "paint",
@@ -425,9 +542,15 @@
       "models": {
         "krea2": {
           "paint": 0.62
+        },
+        "moss_image": {
+          "m-oil": 0.72
         }
       },
-      "character": 0.85
+      "character": 0.85,
+      "approximate": [
+        "moss_image"
+      ]
     },
     {
       "id": "semi",
@@ -455,9 +578,16 @@
         "krea2": {
           "paint": 0.42,
           "rella": 0.32
+        },
+        "moss_image": {
+          "m-anime": 0.66,
+          "m-oil": 0.32
         }
       },
-      "character": 0.85
+      "character": 0.85,
+      "approximate": [
+        "moss_image"
+      ]
     },
     {
       "id": "manga",
@@ -521,9 +651,15 @@
       "models": {
         "krea2": {
           "cel-shaded-daytime-anime": 0.74
+        },
+        "moss_image": {
+          "m-anime": 0.82
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "moss_image"
+      ]
     },
     {
       "id": "vivid",
@@ -542,9 +678,16 @@
       "models": {
         "krea2": {
           "vivid-cel-shaded-anime": 0.72
+        },
+        "moss_image": {
+          "m-anime": 0.72,
+          "m-pop": 0.2
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "moss_image"
+      ]
     },
     {
       "id": "water",
@@ -598,6 +741,9 @@
       "models": {
         "krea2": {
           "warm-gouache-anime": 0.75
+        },
+        "moss_image": {
+          "m-gouache": 0.94
         }
       },
       "character": 0.8
@@ -628,6 +774,9 @@
       "models": {
         "krea2": {
           "hazy-sunlit-oil-painterly": 0.75
+        },
+        "moss_image": {
+          "m-oil": 0.95
         }
       },
       "character": 0.8
@@ -682,6 +831,75 @@
       "models": {
         "krea2": {
           "sunlit-nostalgic-anime": 0.74
+        },
+        "moss_image": {
+          "m-anime": 0.65,
+          "m-gouache": 0.32
+        }
+      },
+      "character": 0.8,
+      "approximate": [
+        "moss_image"
+      ]
+    },
+    {
+      "id": "draw3d",
+      "title": "三维动画",
+      "group": "画风",
+      "keywords": [
+        "三维动画",
+        "三渲二",
+        "3d动画",
+        "3d卡通",
+        "3d anime",
+        "3d animation",
+        "3d cartoon",
+        "animated film render"
+      ],
+      "models": {
+        "moss_image": {
+          "m-3d": 0.7
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "real",
+      "title": "人像摄影",
+      "group": "画风",
+      "keywords": [
+        "人像摄影",
+        "真实人像",
+        "人像写真",
+        "肖像摄影",
+        "portrait photography",
+        "beauty shot",
+        "photographic portrait",
+        "studio portrait"
+      ],
+      "models": {
+        "moss_image": {
+          "m-photo": 0.85
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "pop",
+      "title": "迷幻波普",
+      "group": "画风",
+      "keywords": [
+        "迷幻波普",
+        "波普艺术",
+        "波普风",
+        "迷幻艺术",
+        "pop art",
+        "psychedelic pop",
+        "psychedelic art"
+      ],
+      "models": {
+        "moss_image": {
+          "m-pop": 0.84
         }
       },
       "character": 0.8
@@ -1323,9 +1541,16 @@
         "krea2": {
           "soft-pastel-manhwa": 0.65,
           "lighting": 0.35
+        },
+        "moss_image": {
+          "m-anime": 0.62,
+          "m-photo": 0.24
         }
       },
-      "character": 0.85
+      "character": 0.85,
+      "approximate": [
+        "moss_image"
+      ]
     },
     {
       "id": "mist",
@@ -1370,9 +1595,16 @@
       "models": {
         "krea2": {
           "warm-painterly-anime": 0.8
+        },
+        "moss_image": {
+          "m-anime": 0.67,
+          "m-gouache": 0.23
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "moss_image"
+      ]
     },
     {
       "id": "summer",
@@ -1540,9 +1772,15 @@
       "models": {
         "krea2": {
           "warm-painterly-amber-wash": 0.6
+        },
+        "moss_image": {
+          "m-gouache": 0.76
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "moss_image"
+      ]
     }
   ]
 }
