@@ -8,7 +8,14 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from comic_workflow import style_download
-from comic_workflow.style_presets import Catalog, FAMILIES, plan
+from comic_workflow.lora_inspection import apply_lora_triggers
+from comic_workflow.style_presets import (
+    Catalog,
+    FAMILIES,
+    inherit_style_prompts,
+    plan,
+    valid_recipe,
+)
 
 KREA = "krea2_turbo_fp8_scaled.safetensors"
 MOSS = "moss_image_sft_bf16.safetensors"
@@ -19,6 +26,68 @@ class RecipeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.c = Catalog(user_dir=None)
+
+    def test_krea_style_catalog(self):
+        unique = set()
+        for r in self.c.recipes.values():
+            texts = r.get("style_prompts", {})
+            if "krea2" not in r["models"]:
+                self.assertFalse(texts)
+                continue
+            self.assertEqual(set(texts), {"krea2"})
+            (line,) = texts["krea2"]
+            self.assertNotIn(line, unique)
+            unique.add(line)
+        self.assertEqual(len(unique), 47)
+        r = self.c.recipes["jp"]
+        for bad in (
+            None,
+            "text",
+            {"krea2": "text"},
+            {"krea2": [None]},
+            {"krea2": ["  "]},
+            {"krea2": ["a\nb"]},
+            {"anime": ["ink"]},
+        ):
+            self.assertFalse(valid_recipe(dict(r, style_prompts=bad)))
+        self.assertTrue(valid_recipe(dict(r, style_prompts={})))
+
+    def test_style_prompt_deduplication_and_scope(self):
+        row = dict(
+            file="krea2/画风/a.safetensors",
+            weight=0.5,
+            style_prompts=["Soft edges.", "White paper."],
+        )
+        other = dict(row, file="krea2/画风/b.safetensors", trigger_words="tag")
+        source = "ink, SOFT   edges"
+        final = apply_lora_triggers(source, iter([row, other, "tag"]))
+        self.assertEqual(final, "tag, ink, SOFT   edges\n\nWhite paper.")
+        self.assertEqual(apply_lora_triggers(final, [other]), final)
+        self.assertEqual(
+            apply_lora_triggers(
+                source,
+                [
+                    dict(row, weight=0),
+                    dict(row, selected=False),
+                    dict(row, file="anime/a.safetensors"),
+                ],
+            ),
+            source,
+        )
+        self.assertEqual(apply_lora_triggers("", [row]), "Soft edges. White paper.")
+        self.assertEqual(apply_lora_triggers("a", ["one", "two", "one"]), "one, two, a")
+
+    def test_second_pass_follows_retained_rows(self):
+        row = dict(file="krea2/画风/a.safetensors", style_prompts=["Diffuse light."])
+        retained = {"file": row["file"].replace("/", "\\"), "weight": 0.4}
+        items = inherit_style_prompts(
+            [retained, {"file": "krea2/b.safetensors"}], [row]
+        )
+        self.assertEqual(apply_lora_triggers("a", items), "a\n\nDiffuse light.")
+        self.assertEqual(apply_lora_triggers("a", items[1:]), "a")
+        self.assertNotIn("style_prompts", retained)
+        items[0]["weight"] = 0
+        self.assertEqual(apply_lora_triggers("a", items), "a")
 
     def test_catalog_integrity(self):
         self.assertGreaterEqual(len(self.c.words), 600)
@@ -258,6 +327,114 @@ class PickerTests(unittest.TestCase):
         self.assertEqual(len(req["loras"]), 3)
         self.assertEqual(self.w._final_preview.toPlainText().count("trigger_rella"), 1)
         self.assertNotIn("trigger_", self.w.positive.toPlainText())
+        preview = self.w._final_preview.toPlainText()
+        self.assertEqual(preview, apply_lora_triggers(req["text"], req["loras"]))
+        for rid in ("jp", "desk", "back"):
+            self.assertEqual(
+                preview.count(self.c.recipes[rid]["style_prompts"]["krea2"][0]), 1
+            )
+        self.assertEqual(self.w.negative.toPlainText(), "韩漫")
+        self.assertNotIn("kr", self.p.current.selected)
+
+    def test_every_krea_preset_adds_text_once(self):
+        self.p.auto.setChecked(False)
+        self.w.positive.setPlainText("A quiet room")
+        for rid, r in self.c.recipes.items():
+            if "krea2" in r["models"]:
+                with self.subTest(rid=rid):
+                    line = r["style_prompts"]["krea2"][0]
+                    self.p.toggle(rid, True)
+                    self.assertEqual(self.w._final_preview.toPlainText().count(line), 1)
+                    self.p.toggle(rid, False)
+                    self.assertEqual(
+                        self.w._final_preview.toPlainText(), "A quiet room"
+                    )
+
+    def test_krea_toggle_draft_and_queue_snapshot(self):
+        from comic_workflow import quick_sample
+
+        self.w.positive.setPlainText("A park bench")
+        self.p.toggle("soft", True)
+        self.p.toggle("back", True)
+        self.w._start_draw(queued=True)
+        request = self.app.action.call_args.args[0]
+        self.assertEqual(len(request["loras"]), 1)
+        self.assertEqual(request["loras"][0]["weight"], 0.42)
+        preview = self.w._final_preview.toPlainText()
+        self.p.style_text.setChecked(False)
+        self.w._start_draw(queued=True)
+        disabled = self.app.action.call_args.args[0]
+        self.assertEqual(
+            [
+                {k: v for k, v in row.items() if k != "style_prompts"}
+                for row in request["loras"]
+            ],
+            disabled["loras"],
+        )
+        self.assertEqual(
+            self.w._final_preview.toPlainText(), "trigger_lighting, A park bench"
+        )
+        self.w._save_draft()
+        self.w.load_session()
+        self.assertFalse(self.p.style_text.isChecked())
+        self.w._clear_all()
+        self.assertFalse(self.p.style_text.isChecked())
+        self.w._undo_clear()
+        self.assertFalse(self.p.style_text.isChecked())
+        with (
+            patch.object(
+                quick_sample.comfyui, "discover", return_value=self.opts["comfy"]
+            ),
+            patch.object(quick_sample.comfyui, "config", return_value={}),
+            patch.object(
+                quick_sample.comfyui,
+                "lora_labels",
+                return_value=self.opts["lora_labels"],
+            ),
+            patch(
+                "comic_workflow.lora_inspection.inspect_local",
+                return_value={
+                    self.paths["lighting"]: {"structurally_compatible": True}
+                },
+            ),
+        ):
+            project = quick_sample.prepare_sample(
+                Mock(root=Path(self.temp.name) / "projects"), request
+            )
+            spec = json.loads(json.dumps(project["prompt_input"]))
+            self.assertEqual(spec["text"], "A park bench")
+            rows = quick_sample.selected_loras(spec["loras"], KREA)
+            self.assertEqual(apply_lora_triggers(spec["text"], rows), preview)
+
+    def test_krea_prompts_follow_active_weights_only(self):
+        self.w.positive.setPlainText("逆光")
+        self.p.flush()
+        light = self.paths["lighting"]
+        line = self.c.recipes["back"]["style_prompts"]["krea2"][0]
+        self.rows[light].weight.setValue(0)
+        self.assertNotIn(line, self.w._final_preview.toPlainText())
+        self.rows[light].weight.setValue(0.22)
+        self.assertIn(line, self.w._final_preview.toPlainText())
+        self.p.drop_row(light)
+        self.assertNotIn(line, self.w._final_preview.toPlainText())
+        self.p.bindings.pop("lighting")
+        self.p.reset()
+        self.assertEqual(self.w._final_preview.toPlainText(), "逆光")
+        self.p.rebind()
+        self.p.toggle("back", False)
+        self.assertNotIn(line, self.w._final_preview.toPlainText())
+        self.p.toggle("back", True)
+        for cp in (MOSS, ANIMA):
+            self.w.model_combo.setCurrentIndex(self.w.model_combo.findData(cp))
+            self.assertTrue(self.p.style_text.isHidden())
+            self.w._start_draw(queued=True)
+            self.assertFalse(
+                any(
+                    "style_prompts" in r
+                    for r in self.app.action.call_args.args[0]["loras"]
+                )
+            )
+            self.assertNotIn(line, self.w._final_preview.toPlainText())
 
     def test_manual_drop_weight_and_draft(self):
         self.w.positive.setPlainText("韩漫，逆光")
@@ -292,6 +469,10 @@ class PickerTests(unittest.TestCase):
         self.assertIn(self.paths["role"], self.rows)
         self.assertIn("角色", self.p.summary.text())
         self.assertTrue(self.p.current.overflow)
+        self.assertNotIn(
+            self.c.recipes["kr"]["style_prompts"]["krea2"][0],
+            self.w._final_preview.toPlainText(),
+        )
         self.w.model_combo.setCurrentIndex(self.w.model_combo.findData(MOSS))
         self.assertTrue(self.rows)
         self.assertTrue(all(f.startswith("moss_image/") for f in self.rows))
@@ -386,6 +567,10 @@ class PickerTests(unittest.TestCase):
 
         dialog = StyleDialog(self.p)
         dialog.search.setText("soft-pastel-manhwa")
+        self.assertEqual(
+            dialog.prompt.toPlainText(),
+            self.c.recipes["kr"]["style_prompts"]["krea2"][0],
+        )
         dialog.list.item(0).setCheckState(CHECK)
         self.assertIn("kr", self.p.pinned)
         self.assertIn(self.paths["soft-pastel-manhwa"], self.rows)

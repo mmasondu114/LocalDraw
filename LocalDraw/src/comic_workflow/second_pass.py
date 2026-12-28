@@ -630,6 +630,9 @@ def validate_request(repo, pid, request):
                 for l in base_batch.get("loras", [])
                 if lora_matches_checkpoint(comfyui.lora_file_key(l.get("file", "")), checkpoint)
             ]
+        from .style_presets import inherit_style_prompts
+        if isinstance(raw_loras, list):
+            raw_loras = inherit_style_prompts(raw_loras, base_batch.get("loras") or [])
         loras = selected_loras(raw_loras, checkpoint, discovery)
         final_positive = apply_lora_triggers(positive, loras)
 

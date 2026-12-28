@@ -551,7 +551,12 @@
           "m-anime": 0.9
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Delicate Japanese game illustration with fine colored contours, translucent layered shading and crisp, tapered accents at the focal point."
+        ]
+      }
     },
     {
       "id": "kr",
@@ -598,7 +603,12 @@
       "approximate": [
         "moss_image",
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Polished Korean manhwa rendering, slender flowing linework, softly airbrushed half-tones and tiny jewel-bright highlights over pearly color gradients."
+        ]
+      }
     },
     {
       "id": "webtoon",
@@ -636,7 +646,12 @@
       "approximate": [
         "moss_image",
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Full-color webtoon art with a clean ink silhouette, rhythmic line weights, broad shadow shapes and uncluttered areas of flat local color."
+        ]
+      }
     },
     {
       "id": "paint",
@@ -678,7 +693,12 @@
       "character": 0.85,
       "approximate": [
         "moss_image"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Opaque painterly rendering built from broad interlocking brush planes, lost and found edges and thick strokes of bright pigment on raised forms."
+        ]
+      }
     },
     {
       "id": "semi",
@@ -719,7 +739,12 @@
       "approximate": [
         "moss_image",
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Fine contour drawing dissolves into modeled paint, with visible brush facets in the shadows and smooth, luminous transitions on the focal forms."
+        ]
+      }
     },
     {
       "id": "manga",
@@ -758,7 +783,12 @@
       "character": 0.8,
       "approximate": [
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Black ink on white paper, decisive variable-width outlines, hand-cut pools of solid black and fine halftone screens for middle gray."
+        ]
+      }
     },
     {
       "id": "cel",
@@ -800,7 +830,12 @@
       "character": 0.8,
       "approximate": [
         "moss_image"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Traditional cel animation finish with a restrained palette, clean closed contours, sharply cut two-tone shadows and sparse flat highlights."
+        ]
+      }
     },
     {
       "id": "vivid",
@@ -832,7 +867,12 @@
       "approximate": [
         "moss_image",
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Vivid anime color design, saturated local hues separated by crisp cel shadows, bright reflected color and small, sharp glints."
+        ]
+      }
     },
     {
       "id": "water",
@@ -866,7 +906,12 @@
           "anima-water": 0.72
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Transparent watercolor washes on luminous white paper, soft pigment blooms at damp edges, delicate dry lines and highlights left unpainted."
+        ]
+      }
     },
     {
       "id": "gouache",
@@ -894,7 +939,12 @@
           "m-gouache": 0.94
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Vintage gouache illustration in opaque matte shapes, with chalky dry-brush edges, softly scumbled midtones and visible paper tooth."
+        ]
+      }
     },
     {
       "id": "oil",
@@ -933,7 +983,12 @@
       "character": 0.8,
       "approximate": [
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Impressionist oil painting with broken dabs of warm and cool pigment, visible bristle marks, thick light strokes and soft merging contours."
+        ]
+      }
     },
     {
       "id": "chibi",
@@ -959,7 +1014,12 @@
           "chibi-watercolor-pastel-anime": 0.7
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Super-deformed chibi proportions, rounded simplified shapes and tiny expressive features painted in pale, translucent watercolor with soft pencil contours."
+        ]
+      }
     },
     {
       "id": "retro",
@@ -998,7 +1058,12 @@
       "approximate": [
         "moss_image",
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Hand-painted cel animation still with slightly uneven ink lines, gently faded pigments, layered background paint and a fine analog grain."
+        ]
+      }
     },
     {
       "id": "draw3d",
@@ -1131,7 +1196,12 @@
           "mtp": 0.58
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Graphic illustration with a sweeping silhouette, fine angular interior accents, restrained gradients and clean bands of contrasting color."
+        ]
+      }
     },
     {
       "id": "back",
@@ -1166,7 +1236,12 @@
           "lighting": 0.42
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Light falls from behind the subject, tracing a narrow luminous rim along turned edges while the front stays in soft reflected shadow."
+        ]
+      }
     },
     {
       "id": "movie",
@@ -1198,7 +1273,12 @@
           "chiaroscuro": 0.28
         }
       },
-      "character": 0.82
+      "character": 0.82,
+      "style_prompts": {
+        "krea2": [
+          "Cinematic lighting with a motivated directional key, a dimmer bounced fill, shaped shadows and smooth highlight roll-off across separated depth planes."
+        ]
+      }
     },
     {
       "id": "shadow",
@@ -1229,7 +1309,12 @@
           "chiaroscuro": 0.38
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Sculptural chiaroscuro, one raking key light carving bright planes from connected dark masses, with very little fill and deliberate shadow detail."
+        ]
+      }
     },
     {
       "id": "soft",
@@ -1256,7 +1341,12 @@
           "lighting": 0.25
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Overcast, nearly shadowless lighting. A wide source of pearly diffuse light wraps evenly around every surface, leaving only soft contact shadows and very gentle highlights."
+        ]
+      }
     },
     {
       "id": "spot",
@@ -1287,7 +1377,12 @@
           "lighting": 0.36
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Dappled daylight breaks into irregular patches, sharp near the casting surface and softer farther away, over a cool, even shadow bed."
+        ]
+      }
     },
     {
       "id": "sunset",
@@ -1325,7 +1420,12 @@
       "character": 0.8,
       "approximate": [
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Low amber sunlight skims raised edges, drawing long lavender shadows and a thin peach haze through the distance."
+        ]
+      }
     },
     {
       "id": "moon",
@@ -1353,7 +1453,12 @@
           "deep-blue-nocturnal-glow": 0.55
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Cool silvery moonlight grazes upward-facing planes, with deep indigo ambient shadow, subdued local color and a faint blue halo on bright edges."
+        ]
+      }
     },
     {
       "id": "neon",
@@ -1381,7 +1486,12 @@
           "dreamy-neon-twilight": 0.55
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Localized cyan and magenta neon spill across dark surfaces, with saturated edge reflections and tight halos around the brightest light sources."
+        ]
+      }
     },
     {
       "id": "warm",
@@ -1410,7 +1520,12 @@
           "lighting": 0.32
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "A small warm practical light pools across nearby surfaces, fading quickly into muted cool midtones with honey-colored bounce in the shadows."
+        ]
+      }
     },
     {
       "id": "purple",
@@ -1431,7 +1546,12 @@
           "electric-violet-blacklight": 0.5
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "An electric violet edge light picks out fine silhouettes and glossy ridges against a darker, nearly neutral base."
+        ]
+      }
     },
     {
       "id": "day",
@@ -1458,7 +1578,12 @@
           "anima-sky": 0.72
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Clear daylight with a bright directional sun, cool blue skylight filling the shadows and crisp atmospheric separation toward the horizon."
+        ]
+      }
     },
     {
       "id": "detail",
@@ -1499,7 +1624,12 @@
           "detail": 0.24
         }
       },
-      "character": 0.78
+      "character": 0.78,
+      "style_prompts": {
+        "krea2": [
+          "Concentrate fine texture at the focal point, with precise contact shadows, narrow highlights along material creases and quieter detail in the distance."
+        ]
+      }
     },
     {
       "id": "pencil",
@@ -1528,7 +1658,12 @@
       "character": 0.8,
       "approximate": [
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Layered colored-pencil strokes follow the forms, with fine crosshatching, softened waxy transitions and specks of paper grain between strokes."
+        ]
+      }
     },
     {
       "id": "line",
@@ -1556,7 +1691,12 @@
       "character": 0.8,
       "approximate": [
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Loose hand-drawn doodle lines with varied pressure, lively imperfect contours, sparse hatching and small playful touches of flat color."
+        ]
+      }
     },
     {
       "id": "blur",
@@ -1580,7 +1720,12 @@
           "crimson-bokeh-glow": 0.38
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Keep the focal plane crisp while distant point lights dissolve into soft overlapping discs of uneven size and brightness."
+        ]
+      }
     },
     {
       "id": "pastel",
@@ -1604,7 +1749,12 @@
           "dreamy-pastel-haze": 0.5
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "A pale rose and powder-blue palette with milky midtones, low saturation and delicate shifts between neighboring hues."
+        ]
+      }
     },
     {
       "id": "muted",
@@ -1636,7 +1786,12 @@
           "airy-film-pastel": 0.42
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Restrained film color with slightly lifted blacks, muted chroma, gentle highlight compression and fine, evenly distributed grain."
+        ]
+      }
     },
     {
       "id": "candy",
@@ -1657,7 +1812,12 @@
           "bright-candy-pastel": 0.56
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Bright candy-colored accents alternate with creamy pastel shapes, balancing clear coral, mint and lemon hues against quiet light neutrals."
+        ]
+      }
     },
     {
       "id": "steel",
@@ -1684,7 +1844,12 @@
       "character": 0.8,
       "approximate": [
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "A near-monochrome range of graphite and silver gray, cool metallic glints and carefully separated values with a faint blue undertone."
+        ]
+      }
     },
     {
       "id": "coldwarm",
@@ -1708,7 +1873,12 @@
           "blue-fog-amber-glow": 0.53
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Cool blue ambient shadows frame small pools of warm amber light, with neutral midtones separating the two color temperatures."
+        ]
+      }
     },
     {
       "id": "desk",
@@ -1748,7 +1918,12 @@
       "character": 0.85,
       "approximate": [
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "A richly painted, lived-in background in muted steel blue. Localized white light catches small surfaces and glossy folds, leaving the foreground in luminous gray-violet half-shadow with faint pink bounce."
+        ]
+      }
     },
     {
       "id": "deskshade",
@@ -1769,7 +1944,12 @@
           "chiaroscuro": 0.38
         }
       },
-      "character": 0.85
+      "character": 0.85,
+      "style_prompts": {
+        "krea2": [
+          "Brush-painted nocturne with cool window light, deep connected shadows, broken silver reflections and tactile, opaque strokes along the brightest planes."
+        ]
+      }
     },
     {
       "id": "manhwa-light",
@@ -1796,7 +1976,12 @@
       "character": 0.85,
       "approximate": [
         "moss_image"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Korean romance manhwa at night, airy ink contours lit by soft city glow, cool navy shadows and restrained peach highlights."
+        ]
+      }
     },
     {
       "id": "mist",
@@ -1819,7 +2004,12 @@
           "misty-anime-cinematic": 0.8
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Atmospheric animated feature painting, distinct foreground shapes against successive veils of pale mist, softened distance and subtle shafts of scattered light."
+        ]
+      }
     },
     {
       "id": "slice",
@@ -1854,7 +2044,12 @@
       "approximate": [
         "moss_image",
         "anime"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Intimate slice-of-life illustration with everyday material textures, relaxed hand-painted edges, soft warm bounce and modest, uneven pools of light."
+        ]
+      }
     },
     {
       "id": "summer",
@@ -1882,7 +2077,12 @@
           "anima-anime": 0.38
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Sunlit summer illustration with clear warm highlights, airy blue-green shade, soft reflected light and a faint golden haze in the distance."
+        ]
+      }
     },
     {
       "id": "noir",
@@ -1903,7 +2103,12 @@
           "amber-noir-chiaroscuro": 0.6
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Amber noir lighting, a tight warm beam crossing deep umber shadows, sharply framed silhouettes and small glints of reflected brass."
+        ]
+      }
     },
     {
       "id": "night",
@@ -1927,7 +2132,12 @@
           "lighting": 0.3
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Rainy nocturne in layered gouache, wet surfaces breaking colored light into short reflected strokes against desaturated blue-black shadow."
+        ]
+      }
     },
     {
       "id": "cover",
@@ -1947,7 +2157,12 @@
           "crimson-neon-manga-cover": 0.68
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Bold manga cover composition with a strong graphic silhouette, diagonal ink rhythms and concentrated crimson neon accents against near-black shapes."
+        ]
+      }
     },
     {
       "id": "dark",
@@ -1966,7 +2181,12 @@
           "dark-manga-backlit": 0.64
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Dark manga inking with heavy masses of black, selective scratchy hatching and a razor-thin rim of white backlight separating overlapping shapes."
+        ]
+      }
     },
     {
       "id": "lantern",
@@ -1987,7 +2207,12 @@
           "cobalt-nightglow-lantern": 0.6
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Deep cobalt evening tones with small pools of amber lantern glow, translucent warm halos and a gentle falloff into blue shadow."
+        ]
+      }
     },
     {
       "id": "photo",
@@ -2008,7 +2233,12 @@
           "sunlit-cinematic-anime": 0.6
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "style_prompts": {
+        "krea2": [
+          "Sunlit animated feature still with meticulously painted background textures, crisp bands of direct light, cool reflected shadows and luminous aerial depth."
+        ]
+      }
     },
     {
       "id": "amber",
@@ -2034,7 +2264,12 @@
       "character": 0.8,
       "approximate": [
         "moss_image"
-      ]
+      ],
+      "style_prompts": {
+        "krea2": [
+          "Warm storybook painting with translucent amber washes, soft ochre shadows, tactile paper texture and rounded, gently brushed edges."
+        ]
+      }
     }
   ]
 }

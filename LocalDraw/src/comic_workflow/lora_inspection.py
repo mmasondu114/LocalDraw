@@ -73,11 +73,14 @@ def remove_trigger_phrase(prompt, trigger):
 
 
 def apply_lora_triggers(prompt, loras):
-    """Prepend missing LoRA trigger phrases without duplicates or empty commas."""
+    """Prepend trigger phrases and append preset text without editing the source."""
     result = str(prompt or "")
     triggers = []
     seen = set()
+    styled = []
     for item in loras or ():
+        if isinstance(item, dict) and item.get("style_prompts"):
+            styled.append(item)
         trig = (
             item.get("trigger_words", "")
             if isinstance(item, dict)
@@ -92,12 +95,13 @@ def apply_lora_triggers(prompt, loras):
         seen.add(low)
         if not trigger_present_in_prompt(result, trig):
             triggers.append(trig)
-    if not triggers:
-        return result
-    prefix = ", ".join(triggers)
-    if result.strip():
-        return f"{prefix}, {result.lstrip()}"
-    return prefix
+    if triggers:
+        prefix = ", ".join(triggers)
+        result = f"{prefix}, {result.lstrip()}" if result.strip() else prefix
+    if styled:
+        from .style_presets import append_style_prompts
+        return append_style_prompts(result, styled)
+    return result
 
 
 def _clean_source_trained_words(words):

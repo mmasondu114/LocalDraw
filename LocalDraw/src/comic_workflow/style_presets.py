@@ -37,6 +37,70 @@ def normalize(text):
     return _SPACE.sub(" ", unicodedata.normalize("NFKC", text).casefold()).strip()
 
 
+def _valid_prompts(lines):
+    return (
+        isinstance(lines, list)
+        and len(lines) <= 50
+        and all(
+            isinstance(s, str)
+            and 0 < len(s.strip()) <= 500
+            and len(s.splitlines()) == 1
+            for s in lines
+        )
+    )
+
+
+def style_fields(item):
+    """Freeze only active Krea 2 style text. Never infer it from a LoRA filename."""
+    if not isinstance(item, dict) or not item.get("selected", True):
+        return {}
+    lines = item.get("style_prompts")
+    weight = item.get("weight", 0.7)
+    if (
+        lines
+        and _valid_prompts(lines)
+        and str(item.get("file", "")).replace("\\", "/").startswith("krea2/")
+        and type(weight) in (float, int)
+        and 0 < weight <= 2
+    ):
+        return {"style_prompts": [s.strip() for s in lines]}
+    return {}
+
+
+def append_style_prompts(text, loras):
+    """Append each distinct instruction once, even for shared LoRAs / saved combos."""
+    lines = dict.fromkeys(
+        line for item in loras for line in style_fields(item).get("style_prompts", ())
+    )
+    if not lines:
+        return text
+    present = normalize(text)
+    extra = []
+    for line in lines:
+        key = normalize(line).rstrip(".。!?！？，, ")
+        if key and not re.search(
+            r"(?<![a-z0-9])" + re.escape(key) + r"(?![a-z0-9])", present
+        ):
+            extra.append(line)
+            present += " " + key
+    if not extra:
+        return text
+    return (text.rstrip() + "\n\n" if text.strip() else "") + " ".join(extra)
+
+
+def inherit_style_prompts(loras, base):
+    """Carry a first-pass snapshot only on LoRAs retained in the second pass."""
+
+    def key(row):
+        return str(row.get("file", "")).replace("\\", "/")
+
+    saved = {key(row): style_fields(row) for row in base if isinstance(row, dict)}
+    return [
+        {**saved.get(key(row), {}), **row} if isinstance(row, dict) else row
+        for row in loras
+    ]
+
+
 def valid_recipe(r, *, custom=False):
     if not isinstance(r, dict) or not all(
         isinstance(r.get(k), str) and r[k].strip() for k in ("id", "title", "group")
@@ -69,6 +133,12 @@ def valid_recipe(r, *, custom=False):
                 or not name.lower().endswith(".safetensors")
             ):
                 return False
+    prompts = r.get("style_prompts", {})
+    if not isinstance(prompts, dict) or any(
+        family != "krea2" or family not in r["models"] or not _valid_prompts(lines)
+        for family, lines in prompts.items()
+    ):
+        return False
     weight = r.get("character", 0.8)
     return type(weight) in (float, int) and 0 < weight <= 2
 

@@ -8,6 +8,8 @@
 
 在「提示词出图」的 LoRA 区打开[风格预设](docs/STYLE_PRESETS.md)，可以按正向提示词匹配画风和光影，也可以手选多个预设或保存组合。
 
+Krea 2 的 47 个预设各有一段专属画风词。默认静默追加到最终正向词，可在「最终提示词预览」核对。取消「画风词」即可单独比较 LoRA 的效果。
+
 直接双击 [`LocalDraw/LocalDraw.exe`](LocalDraw/LocalDraw.exe) 启动（根目录的 `LocalDraw.lnk` 是指向它的快捷方式）。应用以独立 Windows 桌面窗口运行，不打开浏览器或 CMD；关闭窗口后，已提交的出图任务和夜间队列继续在后台执行。
 
 > 注意：根目录的 `LocalDraw-RTX4080-Setup.exe` 与 `LocalDraw-Paste-Update.exe` 是打包安装包，不是日常启动入口。

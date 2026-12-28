@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -29,7 +30,15 @@ from PySide6.QtWidgets import (
 from ..lora_binding import MAX_LORAS
 from ..paths import DATA
 from ..style_download import download_assets
-from ..style_presets import Catalog, FAMILIES, Plan, normalize, plan
+from ..style_presets import (
+    Catalog,
+    FAMILIES,
+    Plan,
+    append_style_prompts,
+    normalize,
+    plan,
+    style_fields,
+)
 from .widgets import checkpoint_family_and_dir, run_async
 
 USER = Qt.ItemDataRole.UserRole
@@ -79,8 +88,15 @@ class StylePanel(QWidget):
             "识别正向提示词中的中英文风格词。关闭后仅保留手选预设和手动 LoRA。"
         )
         self.auto.toggled.connect(self.refresh)
+        self.style_text = QCheckBox("画风词")
+        self.style_text.setToolTip(
+            "把生效预设的画风提示词加在最终正向词末尾。关闭后保留 LoRA、权重和触发词。"
+        )
+        self.style_text.toggled.connect(self.refresh)
+        self.style_text.hide()
         head.addWidget(self.open_btn)
         head.addStretch(1)
+        head.addWidget(self.style_text)
         head.addWidget(self.auto)
         layout.addLayout(head)
         self.summary = label(muted=True)
@@ -95,6 +111,7 @@ class StylePanel(QWidget):
     def state(self):
         return dict(
             auto=self.auto.isChecked(),
+            style_text=self.style_text.isChecked(),
             pinned=list(self.pinned),
             excluded=sorted(self.excluded),
             blocked=sorted(self.blocked),
@@ -122,6 +139,31 @@ class StylePanel(QWidget):
         self.family = ""
         with QSignalBlocker(self.auto):
             self.auto.setChecked(data.get("auto") is not False)
+        with QSignalBlocker(self.style_text):
+            self.style_text.setChecked(data.get("style_text") is not False)
+
+    def fields(self, file):
+        if self.family != "krea2" or not self.style_text.isChecked():
+            return {}
+        lines = [
+            line
+            for rid in self.current.owners.get(file, ())
+            for line in self.catalog.recipes[rid]
+            .get("style_prompts", {})
+            .get(self.family, ())
+        ]
+        return style_fields(
+            dict(
+                file=file,
+                weight=self.page._selected_loras[file].weight.value(),
+                style_prompts=list(dict.fromkeys(lines)),
+            )
+        )
+
+    def preview(self, text):
+        return append_style_prompts(
+            text, (dict(file=f, **self.fields(f)) for f in self.page._selected_loras)
+        )
 
     def schedule(self):
         if not self.page._loading_ui and not self.busy:
@@ -161,6 +203,7 @@ class StylePanel(QWidget):
         )
         if not cp:
             self.family = ""
+        self.style_text.setVisible(self.family == "krea2")
         self.bindings = self.catalog.bind(
             self.family, page._family_loras_for(cp) if cp else []
         )
@@ -382,7 +425,11 @@ class StyleDialog(QDialog):
         self.image.setMinimumWidth(0)
         self.info = label()
         self.keywords = label(muted=True)
-        for w in (self.title, self.image, self.info, self.keywords):
+        self.prompt = QPlainTextEdit()
+        self.prompt.setReadOnly(True)
+        self.prompt.setFixedHeight(84)
+        self.prompt.setToolTip("预设画风词 · 开启「画风词」时自动附在最终正向词末尾")
+        for w in (self.title, self.image, self.info, self.keywords, self.prompt):
             detail.addWidget(w)
         detail.addStretch(1)
         self.fetch_btn = QPushButton()
@@ -479,6 +526,7 @@ class StyleDialog(QDialog):
         self.pin.hide()
         self.keywords.clear()
         self.info.clear()
+        self.prompt.hide()
         if not rid:
             self.title.setText("没有匹配的预设")
             return
@@ -539,6 +587,10 @@ class StyleDialog(QDialog):
         self.info.setText("\n".join(lines))
         self.keywords.setText("关键词  " + "、".join(r["keywords"][:9]))
         self.keywords.setToolTip("、".join(r["keywords"]))
+        prompts = r.get("style_prompts", {}).get(p.family, ())
+        if prompts:
+            self.prompt.setPlainText("\n".join(prompts))
+            self.prompt.show()
         if self.pending:
             size = sum(p.catalog.assets[k]["bytes"] for k in self.pending)
             self.fetch_btn.setText(
@@ -604,6 +656,17 @@ class StyleDialog(QDialog):
         words.setPlaceholderText("用逗号分隔，可留空仅手选")
         form.addRow("名称", name)
         form.addRow("关键词", words)
+        style = QPlainTextEdit()
+        if p.family == "krea2":
+            style.setPlaceholderText("可选，每行一条画风提示词，保存后随预设静默追加")
+            style.setFixedHeight(100)
+            lines = dict.fromkeys(
+                line
+                for f in p.page._selected_loras
+                for line in p.fields(f).get("style_prompts", ())
+            )
+            style.setPlainText("\n".join(lines))
+            form.addRow("画风词", style)
         checks = {}
         for f, row in p.page._selected_loras.items():
             box = QCheckBox(f"{f.split('/')[-1]}  ×  {row.weight.value():.2f}")
@@ -635,11 +698,17 @@ class StyleDialog(QDialog):
         )
         from ..style_presets import valid_recipe
 
+        if p.family == "krea2" and style.toPlainText().strip():
+            recipe["style_prompts"] = {
+                "krea2": [
+                    s.strip() for s in style.toPlainText().splitlines() if s.strip()
+                ]
+            }
         if not valid_recipe(recipe, custom=True):
             QMessageBox.warning(
                 self,
                 "保存组合",
-                "请填写名称，选择至少一个权重大于零的 LoRA。每个关键词最多 120 字。",
+                "请填写名称，选择至少一个权重大于零的 LoRA。每个关键词最多 120 字，画风词最多 50 行、每行 500 字。",
             )
             return
         try:

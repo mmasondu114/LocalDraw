@@ -137,6 +137,7 @@ def selected_loras(items, checkpoint, installed=None):
     if not items:
         return []
     from .lora_inspection import inspect_local, resolve_lora_trigger
+    from .style_presets import style_fields
     inspections = inspect_local(checkpoint=checkpoint)
     available = {comfyui.lora_file_key(name)
                  for name in (installed or comfyui.discover()).get("loras", [])}
@@ -163,6 +164,7 @@ def selected_loras(items, checkpoint, installed=None):
         selected.append({"file": file, "label": labels.get(file, {}).get("name") or file,
                          "weight": weight, "clip_weight": weight,
                          "trigger_words": resolved_trig,
+                         **style_fields(item),
                          **({"character_id": labels[file]["character_id"], "character": labels[file].get("character", "")}
                             if "character_id" in labels.get(file, {}) else
                             {k: item[k] for k in ("character_id", "character", "scope", "characters", "target_character_ids") if k in item}),

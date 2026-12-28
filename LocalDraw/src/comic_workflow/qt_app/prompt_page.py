@@ -43,6 +43,7 @@ from ..clothing_policy import resolve_selections
 from ..repository import PROMPT_WORKSPACE_ID
 from .icons import icon_pixmap, studio_icon
 from .style_panel import StylePanel
+from ..style_presets import append_style_prompts, inherit_style_prompts
 from .motion import fade_widget_in
 from .theme import current_theme, tokens
 from .widgets import (
@@ -2029,7 +2030,7 @@ class PromptStudioPage(QWidget):
         combined = "\n\n".join([pos] + [x["prompt"] for x in resolved if x["prompt"].strip()])
         trigs = self._selected_lora_triggers()
         final_text = apply_lora_triggers(combined, trigs)
-        self._final_preview.setPlainText(final_text)
+        self._final_preview.setPlainText(self._styles.preview(final_text))
 
         unique_trigs: list[str] = []
         seen_trigs: set[str] = set()
@@ -2104,7 +2105,7 @@ class PromptStudioPage(QWidget):
         self.negative.clear()
         self._clear_selected_chars()
         self._clear_selected_loras()
-        self._styles.restore({"auto": self._styles.auto.isChecked()})
+        self._styles.restore({"auto": self._styles.auto.isChecked(), "style_text": self._styles.style_text.isChecked()})
         self._styles.rebind()
         self._undo_clear_btn.setVisible(True)
         self._refresh_char_search_list()
@@ -2223,6 +2224,7 @@ class PromptStudioPage(QWidget):
                 "character_id": row.owner_combo.currentData() or "",
                 "trigger_words": row.trigger_edit.text().strip(),
                 "selected": True,
+                **self._styles.fields(f),
             }
             for f, row in self._selected_loras.items()
         ]
@@ -3046,6 +3048,7 @@ class PromptStudioPage(QWidget):
         oh = orig_h or 1024
         tier, _ = resolution_tier(ow, oh)
         self._sp_state = {
+            "base_loras": base["batch"].get("loras") or [],
             "base_id": base["id"],
             "pid": base["pid"],
             "base_checkpoint": base["batch"].get("checkpoint", ""),
@@ -3392,12 +3395,17 @@ class PromptStudioPage(QWidget):
     def _set_sp_lora_weight(self, file: str, val: float) -> None:
         self._sp_selected_loras[file] = float(val)
         self.app.ui_state.remember_lora_weight(file, float(val))
+        self._update_sp_final_preview()
 
     def _update_sp_final_preview(self) -> None:
         pos = self._sp_pos.toPlainText()
         trigs = [t for f in self._sp_selected_loras if (t := self._resolve_lora_trigger(f))]
         final_text = apply_lora_triggers(pos, trigs)
-        self._sp_final_preview.setPlainText(final_text)
+        retained = inherit_style_prompts(
+            [{"file": f, "weight": w} for f, w in self._sp_selected_loras.items()],
+            (self._sp_state or {}).get("base_loras", []),
+        )
+        self._sp_final_preview.setPlainText(append_style_prompts(final_text, retained))
         unique_trigs: list[str] = []
         seen: set[str] = set()
         for t in trigs:
