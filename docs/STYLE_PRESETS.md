@@ -38,6 +38,8 @@ Krea 2 的可下载项来自 [ilkerzgi 的 ComfyUI 风格权重](https://hugging
 
 ## 验证范围
 
-MOSS-Image 使用 [axiomofmind 的动画、动漫、摄影、水粉及波普权重](https://huggingface.co/axiomofmind/models?search=moss-image)及 [Kandoo 的印象派权重](https://huggingface.co/Kandoo/MOSS-Image-Impressionism-LoRA)。6 个文件均核对过来源、校验值和架构。已检查工作流，不含实图评测。标有「近似搭配」的预设使用通用权重组合来尝试相应效果。
+MOSS-Image 使用 [axiomofmind 的动画、动漫、摄影、水粉及波普权重](https://huggingface.co/axiomofmind/models?search=moss-image)及 [Kandoo 的印象派权重](https://huggingface.co/Kandoo/MOSS-Image-Impressionism-LoRA)。6 个文件均核对过来源、校验值和架构。使用 MOSS-Image SFT BF16，25 步，CFG 2.5 试画了无预设、日系插画和韩漫等组合。标有「近似搭配」的预设使用通用权重组合来尝试相应效果。
+
+Anima 可复用本地 Mothink，另选了 [Anima_styles](https://huggingface.co/EllaPriest45/Anima_styles/tree/main) 的 9 个权重。Delta Mix v6 使用 DPM++ 2M / SGM Uniform，35 步，CFG 4.5。20 张试画覆盖无预设、10 个单项、夏日午后、韩漫、彩色条漫、深夜归家以及带来源提示词的对照。其他 Anima 变体的效果未做对照。
 
 Krea 2 Turbo FP8 在 RTX 4080 上用相同正向描述、种子 495372、1024 × 640、Euler / Simple、8 步、CFG 1 做了 16 张对照。包括原始底模、日系插画、厚涂、深夜归家、夜窗厚涂、韩漫、水彩、黑白漫画、条漫、雾景和几组叠加。单个种子只用于观察风格变化。其他权重和角色建议仍需结合自己的图调整。

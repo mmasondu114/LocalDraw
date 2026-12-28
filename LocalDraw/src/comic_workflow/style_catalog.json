@@ -4,6 +4,10 @@
       "repo": "ilkerzgi/fal-Krea-2-Style-LoRAs",
       "revision": "0b64a72e1a3fb070d716f99763724f7cebd3e3a2"
     },
+    "EllaPriest45": {
+      "repo": "EllaPriest45/Anima_styles",
+      "revision": "1681e207a8e1c3fe81b4ec37b4b21da43623f972"
+    },
     "m-3d": {
       "repo": "axiomofmind/Moss-image-animated-lora",
       "revision": "b2ba71a4b0e773209603d13b8fc603d4b0ea319b"
@@ -294,6 +298,110 @@
       "family": "krea2",
       "file": "sunlit-cinematic-anime.safetensors"
     },
+    "anima-paint": {
+      "source": "EllaPriest45",
+      "path": "Semi-realistic Painterly - Anima.safetensors",
+      "bytes": 91916520,
+      "sha256": "21251663ce2b22b0862e051d683e7c513790cc0c02acce4d0d895b87c5df7e82",
+      "family": "anime",
+      "file": "anima-paint.safetensors",
+      "aliases": [
+        "Semi-realistic Painterly - Anima.safetensors"
+      ]
+    },
+    "anima-cel": {
+      "source": "EllaPriest45",
+      "path": "Anime Flat Style - Anima - clean lineart,official art,highres,best quality,masterpiece,vibrant colors,dynamic lighting,sharp focus,detailed background.safetensors",
+      "bytes": 91879600,
+      "sha256": "4f40e5cf2d8c3093f7a5e105a51afebc679dff519743118f897e289275effede",
+      "family": "anime",
+      "file": "anima-cel.safetensors",
+      "aliases": [
+        "Anime Flat Style - Anima - clean lineart,official art,highres,best quality,masterpiece,vibrant colors,dynamic lighting,sharp focus,detailed background.safetensors"
+      ]
+    },
+    "anima-anime": {
+      "source": "EllaPriest45",
+      "path": "Better Anime Style - Anima - anime, anime_coloring, anime_screenshot, anime_screencap.safetensors",
+      "bytes": 264418080,
+      "sha256": "64df19ab8f3084bca2bee3e713e4d04e2796567e6f236c301bc5844ca0e677d8",
+      "family": "anime",
+      "file": "anima-anime.safetensors",
+      "aliases": [
+        "Better Anime Style - Anima - anime, anime_coloring, anime_screenshot, anime_screencap.safetensors"
+      ],
+      "trigger": "anime_coloring"
+    },
+    "anima-city": {
+      "source": "EllaPriest45",
+      "path": "CityStyle - Anima - anime, cityStyle, flat shading, bold outlines.safetensors",
+      "bytes": 69439785,
+      "sha256": "56d6baa065bd081cdf9147655aa182fb16fee135dffa589c9ccff55aa946e175",
+      "family": "anime",
+      "file": "anima-city.safetensors",
+      "aliases": [
+        "CityStyle - Anima - anime, cityStyle, flat shading, bold outlines.safetensors"
+      ],
+      "trigger": "cityStyle"
+    },
+    "anima-sky": {
+      "source": "EllaPriest45",
+      "path": "Bright sky style v2.0 - Anima.safetensors",
+      "bytes": 367112888,
+      "sha256": "495952199c4fc1c9c42488c0a25244f767aa742c06c98d46a9511d0332e00256",
+      "family": "anime",
+      "file": "anima-sky.safetensors",
+      "aliases": [
+        "Bright sky style v2.0 - Anima.safetensors"
+      ]
+    },
+    "anima-ink": {
+      "source": "EllaPriest45",
+      "path": "Obra Dinn style - Anima - obradinn_style, monochrome, greyscale, halftone.safetensors",
+      "bytes": 91858184,
+      "sha256": "58049a7cfea66669145d1340e1405163d0a5bc04a955f45dad60cd04e82de4fa",
+      "family": "anime",
+      "file": "anima-ink.safetensors",
+      "aliases": [
+        "Obra Dinn style - Anima - obradinn_style, monochrome, greyscale, halftone.safetensors"
+      ],
+      "trigger": "obradinn_style"
+    },
+    "anima-water": {
+      "source": "EllaPriest45",
+      "path": "Pencils + Watercolor style  - Anima.safetensors",
+      "bytes": 33231728,
+      "sha256": "4b0a28315e39f4900ce92c87b2b6e9cf8656475c76f1896a3e6bccfcbea11ea1",
+      "family": "anime",
+      "file": "anima-water.safetensors",
+      "aliases": [
+        "Pencils + Watercolor style  - Anima.safetensors"
+      ]
+    },
+    "anima-pixel": {
+      "source": "EllaPriest45",
+      "path": "2DHD Pixel Art Octopath Style - Anima - Octopath Traverl Style.safetensors",
+      "bytes": 138754656,
+      "sha256": "6bf524ecd75e06e6dacd328fac406ad2b9a2b70b90a4327cf075cef35e9d60b1",
+      "family": "anime",
+      "file": "anima-pixel.safetensors",
+      "aliases": [
+        "2DHD Pixel Art Octopath Style - Anima - Octopath Traverl Style.safetensors"
+      ],
+      "trigger": "Octopath Traverl Style"
+    },
+    "anima-ink-water": {
+      "source": "EllaPriest45",
+      "path": "Arthur Rackham, Pen and Ink and Watercolor illustrations - Anima - @arthurrackham,watercolor,ink lines,detailed cross hatching,delicate linework,muted color palette,ornate details.safetensors",
+      "bytes": 138919469,
+      "sha256": "6cdb7851dc41b287c128b961fcd110e87a32ac0059788b5c4f09bec277bbfafa",
+      "family": "anime",
+      "file": "anima-ink-water.safetensors",
+      "aliases": [
+        "Arthur Rackham, Pen and Ink and Watercolor illustrations - Anima - @arthurrackham,watercolor,ink lines,detailed cross hatching,delicate linework,muted color palette,ornate details.safetensors"
+      ],
+      "trigger": "@arthurrackham"
+    },
     "rella": {
       "file": "Krea2Rella_c1-st8000.safetensors",
       "family": "krea2"
@@ -393,6 +501,10 @@
       "bytes": 74379584,
       "sha256": "136736fd02a932068982a2211f3010ca579d0186a784b37af592020eb947cedf",
       "trigger": "moss_vgouache_style"
+    },
+    "mothink": {
+      "file": "mothink_style_anima_v1.safetensors",
+      "family": "anime"
     }
   },
   "presets": [
@@ -431,6 +543,9 @@
       "models": {
         "krea2": {
           "rella": 0.64
+        },
+        "anime": {
+          "anima-anime": 0.75
         },
         "moss_image": {
           "m-anime": 0.9
@@ -473,11 +588,16 @@
         "moss_image": {
           "m-anime": 0.68,
           "m-photo": 0.25
+        },
+        "anime": {
+          "anima-paint": 0.46,
+          "anima-anime": 0.35
         }
       },
       "character": 0.85,
       "approximate": [
-        "moss_image"
+        "moss_image",
+        "anime"
       ]
     },
     {
@@ -506,11 +626,16 @@
         "moss_image": {
           "m-anime": 0.78,
           "m-gouache": 0.14
+        },
+        "anime": {
+          "anima-anime": 0.6,
+          "anima-city": 0.24
         }
       },
       "character": 0.8,
       "approximate": [
-        "moss_image"
+        "moss_image",
+        "anime"
       ]
     },
     {
@@ -542,6 +667,9 @@
       "models": {
         "krea2": {
           "paint": 0.62
+        },
+        "anime": {
+          "anima-paint": 0.7
         },
         "moss_image": {
           "m-oil": 0.72
@@ -579,6 +707,9 @@
           "paint": 0.42,
           "rella": 0.32
         },
+        "anime": {
+          "anima-paint": 0.5
+        },
         "moss_image": {
           "m-anime": 0.66,
           "m-oil": 0.32
@@ -586,7 +717,8 @@
       },
       "character": 0.85,
       "approximate": [
-        "moss_image"
+        "moss_image",
+        "anime"
       ]
     },
     {
@@ -618,9 +750,15 @@
       "models": {
         "krea2": {
           "detailed-monochrome-manga": 0.8
+        },
+        "anime": {
+          "anima-ink": 0.56
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "anime"
+      ]
     },
     {
       "id": "cel",
@@ -652,6 +790,9 @@
         "krea2": {
           "cel-shaded-daytime-anime": 0.74
         },
+        "anime": {
+          "anima-cel": 0.76
+        },
         "moss_image": {
           "m-anime": 0.82
         }
@@ -679,6 +820,9 @@
         "krea2": {
           "vivid-cel-shaded-anime": 0.72
         },
+        "anime": {
+          "anima-cel": 0.85
+        },
         "moss_image": {
           "m-anime": 0.72,
           "m-pop": 0.2
@@ -686,7 +830,8 @@
       },
       "character": 0.8,
       "approximate": [
-        "moss_image"
+        "moss_image",
+        "anime"
       ]
     },
     {
@@ -716,6 +861,9 @@
       "models": {
         "krea2": {
           "airy-anime-watercolor": 0.8
+        },
+        "anime": {
+          "anima-water": 0.72
         }
       },
       "character": 0.8
@@ -775,11 +923,17 @@
         "krea2": {
           "hazy-sunlit-oil-painterly": 0.75
         },
+        "anime": {
+          "anima-paint": 0.68
+        },
         "moss_image": {
           "m-oil": 0.95
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "anime"
+      ]
     },
     {
       "id": "chibi",
@@ -832,6 +986,9 @@
         "krea2": {
           "sunlit-nostalgic-anime": 0.74
         },
+        "anime": {
+          "anima-anime": 0.6
+        },
         "moss_image": {
           "m-anime": 0.65,
           "m-gouache": 0.32
@@ -839,7 +996,8 @@
       },
       "character": 0.8,
       "approximate": [
-        "moss_image"
+        "moss_image",
+        "anime"
       ]
     },
     {
@@ -900,6 +1058,60 @@
       "models": {
         "moss_image": {
           "m-pop": 0.84
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "pixel",
+      "title": "像素画",
+      "group": "画风",
+      "keywords": [
+        "像素画",
+        "像素风",
+        "像素美术",
+        "像素艺术",
+        "pixel art",
+        "hd 2d",
+        "pixelated illustration"
+      ],
+      "models": {
+        "anime": {
+          "anima-pixel": 0.7
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "city",
+      "title": "都市平涂",
+      "group": "画风",
+      "keywords": [
+        "都市平涂",
+        "城市平涂",
+        "citystyle",
+        "flat city illustration",
+        "city style anime"
+      ],
+      "models": {
+        "anime": {
+          "anima-city": 0.68
+        }
+      },
+      "character": 0.8
+    },
+    {
+      "id": "mothink",
+      "title": "Mothink",
+      "group": "画风",
+      "keywords": [
+        "Mothink",
+        "mothink style",
+        "mothink art"
+      ],
+      "models": {
+        "anime": {
+          "mothink": 0.65
         }
       },
       "character": 0.8
@@ -1105,9 +1317,15 @@
       "models": {
         "krea2": {
           "amber-dusk-anime": 0.66
+        },
+        "anime": {
+          "anima-sky": 0.48
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "anime"
+      ]
     },
     {
       "id": "moon",
@@ -1235,6 +1453,9 @@
       "models": {
         "krea2": {
           "sunlit-anime-vista": 0.6
+        },
+        "anime": {
+          "anima-sky": 0.72
         }
       },
       "character": 0.8
@@ -1299,9 +1520,15 @@
       "models": {
         "krea2": {
           "dreamy-colored-pencil-pastoral": 0.72
+        },
+        "anime": {
+          "anima-water": 0.65
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "anime"
+      ]
     },
     {
       "id": "line",
@@ -1321,9 +1548,15 @@
       "models": {
         "krea2": {
           "cute-lineart-doodle": 0.68
+        },
+        "anime": {
+          "anima-ink-water": 0.6
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "anime"
+      ]
     },
     {
       "id": "blur",
@@ -1443,9 +1676,15 @@
       "models": {
         "krea2": {
           "silver-monochrome-painterly": 0.58
+        },
+        "anime": {
+          "anima-ink": 0.45
         }
       },
-      "character": 0.8
+      "character": 0.8,
+      "approximate": [
+        "anime"
+      ]
     },
     {
       "id": "coldwarm",
@@ -1500,9 +1739,16 @@
           "rella": 0.5,
           "lighting": 0.36,
           "detail": 0.24
+        },
+        "anime": {
+          "anima-paint": 0.54,
+          "anima-anime": 0.31
         }
       },
-      "character": 0.85
+      "character": 0.85,
+      "approximate": [
+        "anime"
+      ]
     },
     {
       "id": "deskshade",
@@ -1596,6 +1842,9 @@
         "krea2": {
           "warm-painterly-anime": 0.8
         },
+        "anime": {
+          "anima-anime": 0.58
+        },
         "moss_image": {
           "m-anime": 0.67,
           "m-gouache": 0.23
@@ -1603,7 +1852,8 @@
       },
       "character": 0.8,
       "approximate": [
-        "moss_image"
+        "moss_image",
+        "anime"
       ]
     },
     {
@@ -1626,6 +1876,10 @@
         "krea2": {
           "sunlit-painterly-anime": 0.62,
           "lighting": 0.26
+        },
+        "anime": {
+          "anima-sky": 0.55,
+          "anima-anime": 0.38
         }
       },
       "character": 0.8

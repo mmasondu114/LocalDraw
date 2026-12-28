@@ -12,6 +12,7 @@ from comic_workflow.style_presets import Catalog, FAMILIES, plan
 
 KREA = "krea2_turbo_fp8_scaled.safetensors"
 MOSS = "moss_image_sft_bf16.safetensors"
+ANIMA = "animaDeltaMix38BQwen0_deltaMixV60.safetensors"
 
 
 class RecipeTests(unittest.TestCase):
@@ -34,6 +35,11 @@ class RecipeTests(unittest.TestCase):
                 self.assertIn(r["id"], self.c.match(kw), kw)
 
     def test_context(self):
+        self.assertEqual(
+            set(self.c.match("非常柔和光线，无逆光，不要韩漫但要日漫，负向：厚涂")),
+            {"soft", "jp"},
+        )
+        self.assertEqual(self.c.match("无 逆光，negative_prompt: manhwa, rimlight"), {})
         self.assertEqual(
             set(self.c.match("韩漫、日系半厚涂, (RIM_LIGHT:1.2), 褶皱, rim-light")),
             {"kr", "semi", "back"},
@@ -96,7 +102,28 @@ class RecipeTests(unittest.TestCase):
         )
         self.assertEqual(result.weights, {paths[1]: 0.42})
         self.assertEqual(len(result.overflow), 2)
-        self.assertEqual(plan(self.c, "anime", {}, ["kr"]).unsupported, ["kr"])
+        self.assertEqual(plan(self.c, "anime", {}, ["back"]).unsupported, ["back"])
+
+    def test_all_supported_recipes_resolve_without_cross_loading(self):
+        paths = [a["family"] + "/画风/" + a["file"] for a in self.c.assets.values()]
+        for family, count in (("krea2", 47), ("moss_image", 16), ("anime", 22)):
+            binding = self.c.bind(family, paths)
+            supported = [
+                rid for rid, r in self.c.recipes.items() if family in r["models"]
+            ]
+            self.assertGreaterEqual(len(supported), count)
+            for rid in supported:
+                r = self.c.recipes[rid]
+                result = plan(self.c, family, binding, self.c.match(r["keywords"][0]))
+                self.assertFalse(result.missing, rid)
+                self.assertEqual(
+                    result.weights,
+                    {binding[k]: w for k, w in r["models"][family].items()},
+                    rid,
+                )
+                self.assertTrue(
+                    all(path.startswith(family + "/") for path in result.weights)
+                )
 
     def test_user_packs(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -182,10 +209,14 @@ class PickerTests(unittest.TestCase):
         }
         self.paths["role"] = "krea2/角色/Test.safetensors"
         self.opts = {
-            "comfy": {"checkpoints": [KREA, MOSS], "loras": list(self.paths.values())},
+            "comfy": {
+                "checkpoints": [KREA, MOSS, ANIMA],
+                "loras": list(self.paths.values()),
+            },
             "diffusion_models": {
                 KREA: {"family": "krea2"},
                 MOSS: {"family": "moss_image"},
+                ANIMA: {"family": "delta"},
             },
             "lora_inspection": {
                 path: {"family": FAMILIES[path.split("/")[0]]}
@@ -309,6 +340,46 @@ class PickerTests(unittest.TestCase):
         self.assertEqual(
             actual, {self.paths[k] for k in ("m-anime", "m-oil", "m-photo")}
         )
+
+    def test_anima_switch_and_delta_graph(self):
+        from comic_workflow.prompt_models import defaults, graph
+
+        self.w.positive.setPlainText("夏日午后，日漫，晴空")
+        self.p.flush()
+        self.w.model_combo.setCurrentIndex(self.w.model_combo.findData(ANIMA))
+        self.w._start_draw(queued=True)
+        req = self.app.action.call_args.args[0]
+        g = graph(
+            ANIMA,
+            "art",
+            "",
+            1,
+            dict(defaults(ANIMA), width=1024, height=640),
+            req["loras"],
+        )
+        actual = {
+            n["inputs"]["lora_name"]: n["inputs"]["strength_model"]
+            for n in g.values()
+            if n["class_type"] == "DeltaMixQ35LoraLoader"
+        }
+        self.assertEqual(
+            actual, {self.paths["anima-sky"]: 0.72, self.paths["anima-anime"]: 0.75}
+        )
+        self.w.positive.setPlainText("夏日午后")
+        self.p.flush()
+        self.assertEqual(self.rows[self.paths["anima-sky"]].weight.value(), 0.55)
+        self.assertEqual(self.rows[self.paths["anima-anime"]].weight.value(), 0.38)
+
+    def test_anima_can_reuse_original_filename(self):
+        key = "anima-city"
+        file = "anime/画风/" + self.c.assets[key]["path"]
+        self.assertEqual(self.c.bind("anime", [file]), {key: file})
+        del self.opts["lora_labels"][self.paths[key]]
+        self.w.model_combo.setCurrentIndex(self.w.model_combo.findData(ANIMA))
+        self.w.positive.setPlainText("彩色条漫")
+        self.p.flush()
+        self.assertEqual(self.rows[self.paths[key]].trigger_edit.text(), "cityStyle")
+        self.assertEqual(self.w._final_preview.toPlainText().count("cityStyle"), 1)
 
     def test_picker_check_and_filter(self):
         from comic_workflow.qt_app.style_panel import StyleDialog, CHECK, UNCHECK

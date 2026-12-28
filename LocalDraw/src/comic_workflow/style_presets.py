@@ -22,13 +22,13 @@ FAMILIES = {
 _SPACE = re.compile(r"[\s_‐‑–—-]+")
 _NEG = re.compile(
     r"\b(?:no|not|without|avoid|exclude|excluding|remove|never|don't use|do not use|rather than|instead of)\b"
-    r"|(?:不要|不需要|不想要|不使用|不用|不是|别用|别加|去掉|避免|排除|拒绝|禁止|取消|去除|无须|切勿|非|没有)"
+    r"|(?:不要|不需要|不想要|不使用|不用|不是|别用|别加|去掉|避免|排除|拒绝|禁止|取消|去除|无须|切勿|非(?!常)|没有)"
 )
 _SEGMENT = re.compile(
-    r"[,，;；。\n!?！？/|]|\.(?!\d)|\bbut\b|但是|改为|换成|而是|改成", re.I
+    r"[,，;；。\n!?！？/|]|\.(?!\d)|\bbut\b|但是|但要|改为|换成|而是|改成", re.I
 )
 _NEGATIVE_BLOCK = re.compile(
-    r"(?<![a-z0-9])(?:negative\s*prompt|negative|负面提示词|反向提示词|负向提示词|负面|反向)\s*[:：]|(?:^|\s)--no\b",
+    r"(?<![a-z0-9])(?:negative[\s_]*prompt|negative|负面提示词|反向提示词|负向提示词|负面|反向|负向)\s*[:：]|(?:^|\s)--no\b",
     re.I,
 )
 
@@ -123,6 +123,12 @@ class Catalog:
             if stop:
                 fragment = fragment[: stop.start()]
             for hit in self.pattern.finditer(fragment):
+                if (
+                    fragment[: hit.start()]
+                    .rstrip()
+                    .endswith(("无", "無", "去除", "别", "不加", "不要有"))
+                ):
+                    continue
                 for rid in self.words[hit[0]]:
                     found.setdefault(rid, hit[0])
         return found
