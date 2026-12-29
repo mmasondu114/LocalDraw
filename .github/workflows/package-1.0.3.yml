@@ -1,0 +1,88 @@
+name: Package LocalDraw v1.0.3
+on:
+  push:
+    branches: ['release/v1.0.3']
+    paths: ['.github/workflows/package-1.0.3.yml']
+
+permissions: {}
+
+jobs:
+  package:
+    if: github.repository == 'mmasondu114/LocalDraw' && github.ref == 'refs/heads/release/v1.0.3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Build from the verified 1.0.2 archive and exact 1.0.3 program files
+        shell: python
+        run: |
+          import hashlib, io, json, pathlib, urllib.request, zipfile
+          repo = 'mmasondu114/LocalDraw'
+          commit = 'e528e43f56091b305394d587c98c7a70d0fb8984'
+          base = 'https://github.com/mmasondu114/LocalDraw/releases/download/v1.0.2/LocalDraw-1.0.2-Update.zip'
+          files = {
+              'pyproject.toml': 'f4f774a109e6a919803a958b32bdca825ea7a06a',
+              'src/comic_workflow/lora_inspection.py': '8f52ad2525e62ecc11aafc173ae82eb21f1b4ed7',
+              'src/comic_workflow/qt_app/prompt_page.py': 'fb3ea6618d6866021b523e354cee871dfdfb1160',
+              'src/comic_workflow/qt_app/style_panel.py': '70191aa849ebe54e5fb36d54cd1886044c43d3cd',
+              'src/comic_workflow/quick_sample.py': '3728967ad82461dd8bb1328a8aff7a3797903e44',
+              'src/comic_workflow/second_pass.py': '9f41cc68ac96c635e2da273df8059e592d2f7392',
+              'src/comic_workflow/style_catalog.json': '1e9950b4784bd251cb9a44523dc61795bd38d420',
+              'src/comic_workflow/style_presets.py': '9c6ea71e9268e575387d096f62bd873c1a43bf58',
+              'src/comic_workflow/updates.py': '30f692cd32c1a84f13618f4dc35a04f8eb2d0b25',
+          }
+
+          def read(url):
+              with urllib.request.urlopen(url, timeout=30) as response:
+                  return response.read()
+
+          blob = read(base)
+          assert hashlib.sha256(blob).hexdigest() == '8e87c150c904802c995f9ed17957eda14ff57acf70f900733c1c4d8e845b7555'
+          with zipfile.ZipFile(io.BytesIO(blob)) as old:
+              contents = {i.filename: old.read(i) for i in old.infolist() if not i.is_dir()}
+              assert len(contents) == len({k.casefold() for k in contents}) == 178
+          assert set(files) <= contents.keys()
+          assert {'launch.py', 'src/comic_workflow/app_core.py'} <= contents.keys()
+          for name, expected in files.items():
+              raw = read(f'https://raw.githubusercontent.com/{repo}/{commit}/LocalDraw/{name}')
+              assert hashlib.sha1(b'blob %d\0' % len(raw) + raw).hexdigest() == expected
+              if name.endswith('.py'):
+                  compile(raw, name, 'exec')
+              contents[name] = raw
+
+          assert b'VERSION = "1.0.3"' in contents['src/comic_workflow/updates.py']
+          assert b'version = "1.0.3"' in contents['pyproject.toml']
+          catalog = json.loads(contents['src/comic_workflow/style_catalog.json'])
+          prompts = [p['style_prompts']['krea2'][0].strip() for p in catalog['presets'] if p['models'].get('krea2')]
+          assert len(set(prompts)) == len(prompts) == 47 and all(prompts)
+          output = pathlib.Path('LocalDraw-1.0.3-Update.zip')
+          with zipfile.ZipFile(output, 'w') as z:
+              for name, data in sorted(contents.items()):
+                  z.writestr(zipfile.ZipInfo(name, (2026, 12, 29, 0, 0, 0)), data, zipfile.ZIP_DEFLATED, 9)
+          with zipfile.ZipFile(output) as z:
+              assert z.testzip() is None and {n: z.read(n) for n in z.namelist()} == contents
+          print('Verified', len(contents), 'files and 47 distinct Krea 2 prompts')
+          print(output.name, hashlib.sha256(output.read_bytes()).hexdigest())
+
+      - name: Attach to the existing draft, verify its digest and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: 'mmasondu114/LocalDraw'
+          TARGET: 'e528e43f56091b305394d587c98c7a70d0fb8984'
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset=LocalDraw-1.0.3-Update.zip
+          check_draft() {
+            gh api "repos/$GH_REPO/releases/501386044" | jq -e --arg target "$TARGET" '
+              select(.tag_name == "v1.0.3" and .draft and (.prerelease | not) and .target_commitish == $target)'
+          }
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v1.0.2
+          check_draft | jq -e '.assets == []'
+          gh release upload v1.0.3 "$asset"
+          digest=sha256:$(sha256sum "$asset" | cut -d ' ' -f 1)
+          check_draft | jq -e --arg digest "$digest" --arg file "$asset" '
+            (.assets | length) == 1 and .assets[0].name == $file and .assets[0].state == "uploaded" and .assets[0].digest == $digest'
+          gh release edit v1.0.3 --draft=false --latest
