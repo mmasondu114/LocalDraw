@@ -807,6 +807,10 @@ class StudioApp:
                     from .quick_sample import run
 
                     return run(self, saved["project"], request, update, jid)
+                if request.get("action") == "inpaint":
+                    from . import inpaint
+
+                    return inpaint.run(self, saved["project"], request, update, jid)
                 raise ValueError("旧版自动审核补画任务已停用，请重新核对提示词后发起出图；已有图片保留")
 
             return self.jobs.control(
@@ -927,6 +931,65 @@ class StudioApp:
             from . import second_pass
 
             return second_pass.unapply_result(self.repo, pid, a["source_image_id"])
+        if action == "inpaint_params":
+            from . import inpaint
+
+            return inpaint.inherited_params(self.repo, pid, a["image_id"])
+        if action == "inpaint_presets":
+            from . import inpaint
+
+            return {"presets": inpaint.load_presets(self.ui_state)}
+        if action == "save_inpaint_presets":
+            from . import inpaint
+
+            return {"presets": inpaint.save_presets(self.ui_state, a.get("presets") or {})}
+        if action == "inpaint_segment_capabilities":
+            from . import inpaint_segment
+
+            return inpaint_segment.capabilities()
+        if action == "inpaint_segment_box":
+            from . import inpaint, inpaint_segment
+
+            info = inpaint.inherited_params(self.repo, pid, a["image_id"])
+            img_path = self.image_file_path(pid, info["file"])
+            return inpaint_segment.service().segment_box(img_path, a["box"])
+        if action == "inpaint_segment_stroke":
+            from . import inpaint, inpaint_segment
+
+            info = inpaint.inherited_params(self.repo, pid, a["image_id"])
+            img_path = self.image_file_path(pid, info["file"])
+            return inpaint_segment.service().segment_stroke(img_path, a["points"])
+        if action == "inpaint_segment_auto":
+            from . import inpaint, inpaint_segment
+
+            info = inpaint.inherited_params(self.repo, pid, a["image_id"])
+            img_path = self.image_file_path(pid, info["file"])
+            return inpaint_segment.service().detect_auto(img_path, a["target"])
+        if action == "inpaint_segment_release":
+            from . import inpaint_segment
+
+            inpaint_segment.service().release()
+            return {"released": True}
+        if action == "inpaint":
+            from . import inpaint
+
+            frozen_req = inpaint.prepare_queue_request(self.repo, pid, a)
+            return {
+                "job": self.jobs.submit(
+                    "局部重绘",
+                    lambda update, jid: inpaint.run(self, pid, frozen_req, update, jid),
+                    pid,
+                    request=frozen_req,
+                )
+            }
+        if action == "queue_inpaint":
+            from . import inpaint
+
+            with self.night_queue.lock:
+                self.night_queue.ensure_capacity()
+                frozen_req = inpaint.prepare_queue_request(self.repo, pid, a)
+                label = self.night_queue.custom_label(a.get("task_name")) or "局部蒙版重绘"
+                return self.night_queue.add(pid, label, frozen_req)
         if action == "prompt_batch":
             from .quick_sample import run
 

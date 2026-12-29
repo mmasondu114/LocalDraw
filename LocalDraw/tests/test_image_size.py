@@ -12,6 +12,11 @@ class ImageSizeTests(unittest.TestCase):
     def test_custom_ratio_resolution_orientation_and_latent_rounding(self):
         self.assertEqual(image_size.dimensions("7:5", "1536"), (1536, 1096))
         self.assertEqual(image_size.dimensions("5:7", "1536"), (1096, 1536))
+        self.assertEqual(image_size.dimensions("16:9", "1280"), (1280, 720))
+        self.assertEqual(image_size.dimensions("16:9", "1920"), (1920, 1080))
+        self.assertEqual(image_size.dimensions("9:16", "1920"), (1080, 1920))
+        self.assertEqual(image_size.dimensions("3:2", "1920"), (1920, 1280))
+        self.assertEqual(image_size.dimensions("16:9", "2560"), (2560, 1440))
         self.assertEqual(image_size.dimensions("16:9", "2048"), (2048, 1152))
         for ratio in ["1:8", "8:1", "7:5", "1:1", "9999:9998"]:
             for resolution in image_size.RESOLUTIONS[1:]:

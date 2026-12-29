@@ -116,6 +116,7 @@ class StylePanel(QWidget):
             excluded=sorted(self.excluded),
             blocked=sorted(self.blocked),
             managed=sorted(self.managed),
+            image_styles={f: list(lines) for f, lines in self.image_styles.items()},
         )
 
     def restore(self, data):
@@ -134,6 +135,13 @@ class StylePanel(QWidget):
         self.excluded = set(strings("excluded"))
         self.blocked = set(strings("blocked"))
         self.managed = set(strings("managed"))
+        self.image_styles = {}
+        snapshots = data.get("image_styles")
+        if isinstance(snapshots, dict):
+            for file, lines in snapshots.items():
+                fields = style_fields({"file": file, "style_prompts": lines})
+                if fields:
+                    self.image_styles[file] = fields["style_prompts"]
         self.hits = {}
         self.current = Plan()
         self.family = ""
@@ -142,10 +150,19 @@ class StylePanel(QWidget):
         with QSignalBlocker(self.style_text):
             self.style_text.setChecked(data.get("style_text") is not False)
 
+    def restore_image(self, loras):
+        """Reproduce the saved text, independent of current presets and their keywords."""
+        self.restore({
+            "auto": False,
+            "image_styles": {
+                row["file"]: row["style_prompts"] for row in loras if style_fields(row)
+            },
+        })
+
     def fields(self, file):
         if self.family != "krea2" or not self.style_text.isChecked():
             return {}
-        lines = [
+        lines = list(self.image_styles.get(file, ())) + [
             line
             for rid in self.current.owners.get(file, ())
             for line in self.catalog.recipes[rid]
@@ -174,6 +191,7 @@ class StylePanel(QWidget):
             self.refresh()
 
     def drop_row(self, file):
+        self.image_styles.pop(file, None)
         if file in self.current.owners:
             self.blocked.add(file)
         self.managed.discard(file)
@@ -214,6 +232,7 @@ class StylePanel(QWidget):
             if trigger and file not in labels:
                 labels[file] = {"source_trained_words": [trigger]}
         self.managed.intersection_update(page._selected_loras)
+        self.image_styles = {f: v for f, v in self.image_styles.items() if f in page._selected_loras}
         self.refresh(notify=False)
 
     def refresh(self, *_args, notify=True):
@@ -273,6 +292,8 @@ class StylePanel(QWidget):
         notes = []
         if titles:
             notes.append("、".join(titles[:3]) + (" 等" if len(titles) > 3 else ""))
+        if self.image_styles and self.style_text.isChecked():
+            notes.append("沿用原图画风词")
         if cur.missing:
             notes.append(f"{len(cur.missing)} 个权重未安装")
         if cur.unsupported:
@@ -334,6 +355,7 @@ class StylePanel(QWidget):
         self.refresh()
 
     def reset(self):
+        self.image_styles.clear()
         self.pinned.clear()
         self.excluded.clear()
         self.blocked.clear()

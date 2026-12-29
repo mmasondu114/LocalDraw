@@ -441,7 +441,7 @@ def build_upscale_graph(source_rel_path, tw, th, transient=False, upscale_model=
     """Build a lightweight upscale-only ComfyUI graph using an installed upscaler + lanczos."""
     model_name = upscale_model or UPSCALE_MODEL
     save_node = (
-        {"class_type": "PreviewImage", "inputs": {"images": ["53", 0]}}
+        {"class_type": "PreviewImage", "inputs": {"images": ["53", 0], "_cache_bust": uuid.uuid4().hex}}
         if transient
         else {"class_type": "SaveImage", "inputs": {"images": ["53", 0], "filename_prefix": "comic-studio/sp-up"}}
     )
@@ -733,6 +733,7 @@ def _rewrite_workflow_for_run(workflow, lora_files, transient):
             if node["class_type"] == "SaveImage":
                 node["class_type"] = "PreviewImage"
                 node["inputs"].pop("filename_prefix", None)
+                node["inputs"]["_cache_bust"] = uuid.uuid4().hex
     return workflow
 
 
@@ -995,6 +996,8 @@ def run(app, pid, request, update, jid):
                 "id": f"{bid}-{i + 1}",
                 "file": f"{bid}/{name}",
                 "seed": seed,
+                "input_seed": spec["seed"],
+                "batch_index": i,
                 "prompt_id": job,
                 "positive": spec["positive"],
                 "user_positive": spec["user_positive"],

@@ -109,6 +109,25 @@ class NightQueue:
                      "negative": payload["negative"], "loras": spec.get("loras", []),
                      "options": {key: spec.get(key) for key in ("aspect_ratio", "consistency_lora", "seed")}}]
             checkpoint, count = spec["checkpoint"], spec["count"]
+        elif request["action"] == "inpaint":
+            from . import inpaint
+            positive = inpaint.compose_inpaint_prompt(
+                request.get("base_positive", ""),
+                request.get("inpaint_prompt", ""),
+                request.get("prompt_mode", "append"),
+            )
+            rows = [{
+                "panel_id": f"局部重绘 ({request.get('mode', 'crop')})",
+                "positive": positive,
+                "negative": request.get("negative", ""),
+                "loras": request.get("loras", []),
+                "options": {
+                    key: request.get(key)
+                    for key in ("mode", "denoise", "mask_feather", "mask_expand", "context_padding", "crop_resolution", "seed")
+                },
+            }]
+            checkpoint = request.get("checkpoint", "")
+            count = request.get("count", request.get("candidate_count", 1))
         else:
             from .prompt_exchange import effective_negative, effective_positive, load_import
             bundle = load_import(self.app.repo, item["project"], request["bundle"])
@@ -206,6 +225,9 @@ class NightQueue:
         if request["action"] == "prompt_batch":
             from .quick_sample import run
             return run(self.app, item["project"], request, update, jid)
+        if request["action"] == "inpaint":
+            from . import inpaint
+            return inpaint.run(self.app, item["project"], request, update, jid)
         raise ValueError("不支持的排队任务")
 
     def tick(self):

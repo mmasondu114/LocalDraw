@@ -1200,18 +1200,21 @@ class ImageLightboxDialog(QDialog):
         parent: QWidget | None = None,
         *,
         labels: list[str] | None = None,
+        on_inpaint=None,
     ):
         super().__init__(parent)
         self.setObjectName("ImageLightbox")
         self.setWindowTitle("大图预览 · LocalDraw")
         self.resize(1280, 820)
-        paired: list[tuple[Path, str]] = []
+        paired: list[tuple[Path, str, int]] = []
         for idx, p in enumerate(paths):
             if p and p.is_file():
                 lbl = labels[idx] if labels and idx < len(labels) else ""
-                paired.append((p, lbl))
-        self._paths = [p for p, _ in paired]
-        self._labels = [lbl for _, lbl in paired]
+                paired.append((p, lbl, idx))
+        self._paths = [p for p, _, _ in paired]
+        self._labels = [lbl for _, lbl, _ in paired]
+        self._orig_indices = [oi for _, _, oi in paired]
+        self._on_inpaint = on_inpaint
         self._index = max(0, min(start_index, len(self._paths) - 1)) if self._paths else 0
         self._base_info_text = ""
 
@@ -1231,10 +1234,13 @@ class ImageLightboxDialog(QDialog):
         self._next.setIcon(studio_icon("chevron-right", "#f3eee7", 14))
         copy_btn = QPushButton("复制原图")
         copy_btn.setIcon(studio_icon("copy", "#f3eee7", 14))
+        inpaint_btn = QPushButton("局部重绘")
+        inpaint_btn.setIcon(studio_icon("brush", "#f3eee7", 14))
+        inpaint_btn.setVisible(callable(self._on_inpaint))
         fit_btn = QPushButton("适应窗口")
         close_btn = QPushButton("关闭")
         close_btn.setIcon(studio_icon("close", "#f3eee7", 14))
-        for b in (self._prev, self._next, copy_btn, fit_btn, close_btn):
+        for b in (self._prev, self._next, inpaint_btn, copy_btn, fit_btn, close_btn):
             b.setStyleSheet(
                 "QPushButton { background:#2c332f; color:#f3eee7; border:1px solid #445049; padding:5px 12px; border-radius:6px; }"
                 "QPushButton:hover { background:#38423d; border-color:#5a6b62; }"
@@ -1245,6 +1251,7 @@ class ImageLightboxDialog(QDialog):
         bl.addWidget(self._prev)
         bl.addWidget(self._next)
         bl.addWidget(fit_btn)
+        bl.addWidget(inpaint_btn)
         bl.addWidget(copy_btn)
         bl.addWidget(close_btn)
         root.addWidget(bar)
@@ -1256,9 +1263,18 @@ class ImageLightboxDialog(QDialog):
         self._prev.clicked.connect(lambda: self._step(-1))
         self._next.clicked.connect(lambda: self._step(1))
         fit_btn.clicked.connect(self._viewer._fit)
+        inpaint_btn.clicked.connect(self._trigger_inpaint)
         copy_btn.clicked.connect(self._copy)
         close_btn.clicked.connect(self.accept)
         self._show()
+
+    def _trigger_inpaint(self) -> None:
+        if not callable(self._on_inpaint) or not self._paths:
+            return
+        idx = self._orig_indices[self._index]
+        cb = self._on_inpaint
+        self.accept()
+        cb(idx)
 
     def _copy(self) -> None:
         if self._paths and copy_images_to_clipboard([self._paths[self._index]]):
@@ -1323,8 +1339,11 @@ class ImageSizeWidget(QWidget):
     RESOLUTIONS = [
         ("default", "默认"),
         ("1024", "1K (1024)"),
+        ("1280", "1280"),
         ("1536", "1.5K (1536)"),
+        ("1920", "1920"),
         ("2048", "2K (2048)"),
+        ("2560", "2560"),
     ]
 
     def __init__(self, *, allow_storyboard: bool = False, parent: QWidget | None = None):

@@ -161,9 +161,24 @@ def selected_loras(items, checkpoint, installed=None):
             resolved_trig = str(item.get("trigger_words") or "").strip()
         else:
             resolved_trig = resolve_lora_trigger(file, labels)
+        from . import prompt_models
+        extra_region = {}
+        if "region" in item and item.get("region") is not None:
+            e.need(isinstance(item["region"], str), "LoRA 区域设置无效")
+            reg = item["region"].strip().lower()
+            e.need(reg in ("", *prompt_models.KREA2_LORA_REGIONS), "LoRA 区域设置无效")
+            if reg:
+                extra_region["region"] = reg
+        if "region_prompt" in item and item.get("region_prompt") is not None:
+            e.need(isinstance(item["region_prompt"], str) and len(item["region_prompt"]) <= 8000,
+                   "LoRA 区域描述须为不超过 8000 字符的文本")
+            rprompt = item["region_prompt"].strip()
+            if rprompt:
+                extra_region["region_prompt"] = rprompt
         selected.append({"file": file, "label": labels.get(file, {}).get("name") or file,
                          "weight": weight, "clip_weight": weight,
                          "trigger_words": resolved_trig,
+                         **extra_region,
                          **style_fields(item),
                          **({"character_id": labels[file]["character_id"], "character": labels[file].get("character", "")}
                             if "character_id" in labels.get(file, {}) else
@@ -388,7 +403,8 @@ def run(app, pid, request, update, jid):
                                     "delta_matte_skin": spec.get("delta_matte_skin", comfyui.config().get("delta_matte_skin", True)),
                                     **({"krea2_abliterated_encoder": spec["krea2_abliterated_encoder"]}
                                        if "krea2_abliterated_encoder" in spec else {}),
-                                    **({"seed": (spec["seed"] + i) % 2**53} if spec.get("seed") is not None else {}),
+                                    **({"seed": (spec["seed"] + i) % 2**53, "input_seed": spec["seed"]} if spec.get("seed") is not None else {}),
+                                    "batch_index": i,
                                     "sample_job": jid, "queue_run": request.get("run_key")})
                 report["batches"].append(batch["id"])
             except Exception as exc:

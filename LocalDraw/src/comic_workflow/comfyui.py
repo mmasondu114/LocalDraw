@@ -182,6 +182,24 @@ def _save_lora_labels(items):
     return labels
 
 
+def verify_krea2_regional_nodes():
+    info = api("/object_info/Krea2ApplyRegional")
+    node = (info or {}).get("Krea2ApplyRegional") if isinstance(info, dict) else None
+    inputs = (node or {}).get("input") if isinstance(node, dict) else None
+    declared = (
+        {
+            *(inputs.get("required") or {}).keys(),
+            *(inputs.get("optional") or {}).keys(),
+        }
+        if isinstance(inputs, dict)
+        else set()
+    )
+    e.need(
+        isinstance(node, dict) and {"dynamic_vram_mode", "unmaskable_layers"}.issubset(declared),
+        "Krea2 防串 LoRA 节点未加载或版本过旧，请重启绘图服务",
+    )
+
+
 def graph(checkpoint, positive, negative, seed, cfg, loras=None):
     from .prompt_models import MODELS, graph as diffusion_graph
     if checkpoint in MODELS:
@@ -449,6 +467,7 @@ class ComfyManager:
             "ComfyUI-Anima-3.8B-loraPatch",
             "ComfyUI-Anima-Delta-Q35-LoRA",
             "ComfyUI-Cosmos-Reference",
+            "ComfyUI-Krea2-Regional",
             "--disable-api-nodes",
             "--input-directory",
             str(DATA / "comfy-input"),
@@ -770,6 +789,9 @@ def run_batch(
     job = None
     record = None
     try:
+        base_seed = options.get("seed")
+        if base_seed is not None:
+            e.need(type(base_seed) is int and 0 <= base_seed < 2**53, "种子须为 0 至 9007199254740991 的整数")
         for i in range(count):
             from .task_control import checkpoint as task_checkpoint
             task_checkpoint()
@@ -783,7 +805,11 @@ def run_batch(
                     },
                 }
             )
-            seed = options.get("seed", secrets.randbelow(2**53))
+            seed = (
+                (base_seed + i) % (2**53)
+                if base_seed is not None
+                else secrets.randbelow(2**53)
+            )
             positive = (
                 prompt["payload"]["positive"]
                 if mode == "seeds"
@@ -831,6 +857,8 @@ def run_batch(
                     if node["class_type"] == "SaveImage":
                         node["class_type"] = "PreviewImage"
                         node["inputs"].pop("filename_prefix", None)
+                        # Prevent ComfyUI from returning a stale cached temp filename deleted by cleanup_prompt_output.
+                        node["inputs"]["_cache_bust"] = f"{bid}-{i + 1}"
             e.save(folder / f"workflow-{i + 1}.json", workflow)
             if using_anima and "80" in workflow:
                 batch["action_conditioning"] = {
@@ -942,8 +970,12 @@ def run_batch(
                     "id": f"{bid}-{i + 1}",
                     "file": f"{bid}/{name}",
                     "seed": seed,
+                    "input_seed": options.get("input_seed", base_seed),
+                    "batch_index": options.get("batch_index", i),
                     "prompt_id": job,
                     "view_index": indices[i] + 1,
+                    "width": cfg["width"],
+                    "height": cfg["height"],
                     "positive": positive,
                     "user_positive": user_positive,
                     "negative": negative,

@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -44,6 +45,7 @@ from ..repository import PROMPT_WORKSPACE_ID
 from .icons import icon_pixmap, studio_icon
 from .style_panel import StylePanel
 from ..style_presets import append_style_prompts, inherit_style_prompts
+from .inpaint_dialog import BeforeAfterCompareDialog, InpaintDialog
 from .motion import fade_widget_in
 from .theme import current_theme, tokens
 from .widgets import (
@@ -1279,6 +1281,19 @@ class PromptStudioPage(QWidget):
         self._save_as_btn.setProperty("compact", True)
         self._bind_icon(self._save_as_btn, "download", 13)
         self._save_as_btn.clicked.connect(self._save_current_image)
+        self._reuse_params_btn = QPushButton("复用参数")
+        self._reuse_params_btn.setProperty("ghost", True)
+        self._reuse_params_btn.setProperty("compact", True)
+        self._bind_icon(self._reuse_params_btn, "refresh", 13)
+        self._reuse_params_btn.setToolTip("复用此图的真实种子、提示词、底模与 LoRA 参数")
+        self._reuse_params_btn.clicked.connect(lambda: self._reuse_image_params())
+        self._compare_inpaint_btn = QPushButton("对比原图")
+        self._compare_inpaint_btn.setProperty("ghost", True)
+        self._compare_inpaint_btn.setProperty("compact", True)
+        self._bind_icon(self._compare_inpaint_btn, "compare", 13)
+        self._compare_inpaint_btn.setToolTip("滑动对比局部重绘前后差异")
+        self._compare_inpaint_btn.setVisible(False)
+        self._compare_inpaint_btn.clicked.connect(lambda: self._open_compare_inpaint())
         self._clear_imgs_btn = QPushButton("清空")
         self._clear_imgs_btn.setProperty("danger", True)
         self._clear_imgs_btn.setProperty("compact", True)
@@ -1294,6 +1309,8 @@ class PromptStudioPage(QWidget):
         top.addWidget(self._copy_one_btn)
         top.addWidget(self._copy_all_btn)
         top.addWidget(self._save_as_btn)
+        top.addWidget(self._reuse_params_btn)
+        top.addWidget(self._compare_inpaint_btn)
         top.addStretch(1)
         top.addWidget(self._board_layout_btn)
         top.addWidget(self._clear_imgs_btn)
@@ -1323,6 +1340,8 @@ class PromptStudioPage(QWidget):
         self._viewer.clicked.connect(self._open_lightbox)
         self._viewer.double_clicked.connect(self._on_viewer_double_clicked)
         self._viewer.step_requested.connect(self._step_gallery)
+        self._viewer.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._viewer.customContextMenuRequested.connect(self._on_viewer_context_menu)
         stage_lay.addWidget(self._viewer, 1)
         self._gal_stack.addWidget(stage)
         lay.addWidget(self._gal_stack, 1)
@@ -1422,6 +1441,12 @@ class PromptStudioPage(QWidget):
         self._next_panel_btn.setVisible(False)
         self._next_panel_btn.clicked.connect(lambda: self._step_board_panel(1))
 
+        self._open_inpaint_btn = QPushButton("局部重绘")
+        self._bind_icon(self._open_inpaint_btn, "brush", 13)
+        self._open_inpaint_btn.setToolTip("打开独立蒙版编辑器进行局部蒙版重绘")
+        self._open_inpaint_btn.setVisible(False)
+        self._open_inpaint_btn.clicked.connect(lambda: self._open_inpaint())
+
         self._open_sp_btn = QPushButton("二采精修")
         self._open_sp_btn.setProperty("primary", True)
         self._open_sp_btn.setVisible(False)
@@ -1434,6 +1459,7 @@ class PromptStudioPage(QWidget):
         foot.addStretch(1)
         foot.addWidget(self._prev_panel_btn)
         foot.addWidget(self._next_panel_btn)
+        foot.addWidget(self._open_inpaint_btn)
         foot.addWidget(self._open_sp_btn)
         lay.addLayout(foot)
         return pane
@@ -2425,6 +2451,13 @@ class PromptStudioPage(QWidget):
             return " · ".join(p for p in parts if p) + seed_part
         loras_used = batch.get("loras") or []
         lora_txt = f" · LoRA: {', '.join(lora_display_name(l['file']) for l in loras_used)}" if loras_used else ""
+        inp_meta = batch.get("inpaint") if isinstance(batch.get("inpaint"), dict) else None
+        if inp_meta:
+            mlbl = "裁切" if inp_meta.get("mode") == "crop" else "全图"
+            parts = [size_txt, ckpt_name, f"局部重绘({mlbl} · 重绘 {inp_meta.get('denoise', '')})"]
+            if inp_meta.get("steps"):
+                parts.append(f"{inp_meta['steps']} 步")
+            return " · ".join(p for p in parts if p) + seed_part + lora_txt
         return f"{size_txt} · {ckpt_name}{seed_part}{lora_txt}"
 
     def _sp_items_for(self, entry: dict) -> list[tuple[str, dict]]:
@@ -2594,6 +2627,10 @@ class PromptStudioPage(QWidget):
             card.clicked.connect(cb)
             if dbl_cb is not None:
                 card.double_clicked.connect(dbl_cb)
+            card.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            card.customContextMenuRequested.connect(
+                lambda pos, c=card, iid=item_id: self._on_thumb_context_menu(c, pos, iid)
+            )
             self._thumb_row.addWidget(card)
             self._thumb_cards.append((item_id, card))
             if is_sel:
@@ -2621,6 +2658,8 @@ class PromptStudioPage(QWidget):
         self._copy_all_btn.setEnabled(has_images)
         self._copy_all_btn.setText(f"复制全部 ({item_count})" if has_images and item_count > 1 else "复制全部")
         self._save_as_btn.setEnabled(has_images)
+        self._reuse_params_btn.setEnabled(has_images)
+        self._open_inpaint_btn.setEnabled(has_images)
         self._clear_imgs_btn.setVisible(not is_board and not in_sp)
         self._clear_imgs_btn.setEnabled(has_images and not in_sp)
         self._board_layout_btn.setVisible(is_board and not in_sp)
@@ -2639,7 +2678,9 @@ class PromptStudioPage(QWidget):
             self._viewer.setToolTip("")
             self._gal_stack.setCurrentIndex(0)
             self._thumb_scroll.setVisible(False)
+            self._open_inpaint_btn.setVisible(False)
             self._open_sp_btn.setVisible(False)
+            self._compare_inpaint_btn.setVisible(False)
             self._img_badge.setVisible(False)
             self._apply_sp_btn.setVisible(False)
             self._unapply_sp_btn.setVisible(False)
@@ -2659,7 +2700,9 @@ class PromptStudioPage(QWidget):
                 self._exit_second_pass(silent=True)
                 self._render_gallery()
                 return
+            self._open_inpaint_btn.setVisible(True)
             self._open_sp_btn.setVisible(False)
+            self._compare_inpaint_btn.setVisible(False)
             items = self._sp_items_for(entry)
             view_id = self._sp_state.get("view_id") or entry["active_id"]
             cur_idx = next((i for i, (_, it) in enumerate(items) if it["id"] == view_id), None)
@@ -2716,11 +2759,15 @@ class PromptStudioPage(QWidget):
             self._prefetch_neighbors([it["path"] for _, it in items], cur_idx)
             return
 
+        self._open_inpaint_btn.setVisible(True)
         self._open_sp_btn.setVisible(True)
         entry = self._gallery_entries[self._active_gallery_idx]
         active = entry["active"]
+        active_batch = active.get("batch") or entry["base"].get("batch") or {}
+        is_inpaint = active_batch.get("kind") == "inpaint"
+        self._compare_inpaint_btn.setVisible(is_inpaint and bool(active_batch.get("source_image_id")))
         self._viewer.set_image(active["path"])
-        self._viewer.setToolTip("单击查看大图 · 双击进入二采精修 · 滚轮缩放")
+        self._viewer.setToolTip("单击查看大图 · 右键局部重绘 / 复用参数 · 双击进入二采精修 · 滚轮缩放")
         info_txt = self._format_image_info(active, entry["base"].get("batch"))
         self._img_info.setText(info_txt)
         self._img_info.setToolTip(info_txt)
@@ -2728,6 +2775,10 @@ class PromptStudioPage(QWidget):
         if entry["applied_id"]:
             self._set_badge(self._img_badge, "已应用二采", "BadgeSuccess", True)
             self._unapply_sp_btn.setVisible(True)
+        elif is_inpaint:
+            rnd = int((active_batch.get("inpaint") or {}).get("round") or 1)
+            self._set_badge(self._img_badge, f"局部重绘 · 第 {rnd} 轮" if rnd > 1 else "局部重绘", "BadgeAccent", True)
+            self._unapply_sp_btn.setVisible(False)
         elif entry["variants"]:
             self._set_badge(self._img_badge, f"{len(entry['variants'])} 张二采候选", "BadgeAccent", True)
             self._unapply_sp_btn.setVisible(False)
@@ -2758,9 +2809,15 @@ class PromptStudioPage(QWidget):
         for i, e_item in enumerate(self._gallery_entries[:200]):
             has_applied = bool(e_item["applied_id"])
             var_cnt = len(e_item["variants"])
+            base_batch = e_item["base"].get("batch") or {}
+            is_inp = base_batch.get("kind") == "inpaint"
             if has_applied:
                 cap = "二采"
                 tip = f"#{i + 1} · 已应用二采"
+            elif is_inp:
+                rnd = int((base_batch.get("inpaint") or {}).get("round") or 1)
+                cap = f"重绘{rnd}" if rnd > 1 else "重绘"
+                tip = f"#{i + 1} · 局部重绘"
             elif var_cnt:
                 cap = f"#{i + 1}·{var_cnt}采"
                 tip = f"#{i + 1} · {var_cnt} 张二采候选"
@@ -2771,7 +2828,7 @@ class PromptStudioPage(QWidget):
                 e_item["base"]["id"],
                 e_item["path"],
                 cap,
-                f"{tip}（双击进入二采）",
+                f"{tip}（右键更多 · 双击二采）",
                 has_applied,
                 lambda _=False, idx=i: self._select_gallery_index(idx),
                 lambda idx=i: self._on_thumb_double_clicked_gallery(idx),
@@ -2956,6 +3013,7 @@ class PromptStudioPage(QWidget):
             view_id = self._sp_state.get("view_id") or entry["active_id"]
             paths: list[Path] = []
             labels: list[str] = []
+            img_ids: list[str] = []
             start_idx = 0
             for lbl, it in items:
                 p = it["path"]
@@ -2965,12 +3023,20 @@ class PromptStudioPage(QWidget):
                     tag = f"{lbl}（已应用）" if (it["id"] != entry["base"]["id"] and entry["applied_id"] == it["id"]) else lbl
                     paths.append(p)
                     labels.append(tag)
+                    img_ids.append(it["id"])
             if paths:
-                ImageLightboxDialog(paths, start_idx, self, labels=labels).exec()
+                ImageLightboxDialog(
+                    paths,
+                    start_idx,
+                    self,
+                    labels=labels,
+                    on_inpaint=lambda i: self._open_inpaint(img_ids[i]),
+                ).exec()
             return
 
         paths = []
         labels = []
+        img_ids = []
         start_idx = 0
         for idx, e_item in enumerate(self._gallery_entries):
             p = e_item["path"]
@@ -2979,9 +3045,212 @@ class PromptStudioPage(QWidget):
                     start_idx = len(paths)
                 paths.append(p)
                 labels.append(f"#{idx + 1} · 已应用二采" if e_item["applied_id"] else f"#{idx + 1}")
+                img_ids.append(e_item["active_id"])
         if not paths:
             return
-        ImageLightboxDialog(paths, start_idx, self, labels=labels).exec()
+        ImageLightboxDialog(
+            paths,
+            start_idx,
+            self,
+            labels=labels,
+            on_inpaint=lambda i: self._open_inpaint(img_ids[i]),
+        ).exec()
+
+    def _active_display_record(self) -> dict | None:
+        if not self._gallery_entries:
+            return None
+        if self._sp_state is not None:
+            entry = self._current_sp_entry()
+            if not entry:
+                return None
+            view_id = self._sp_state.get("view_id") or entry["active_id"]
+            for _, it in self._sp_items_for(entry):
+                if it["id"] == view_id:
+                    return it
+            return entry["active"]
+        if 0 <= self._active_gallery_idx < len(self._gallery_entries):
+            return self._gallery_entries[self._active_gallery_idx]["active"]
+        return None
+
+    def _on_viewer_context_menu(self, pos) -> None:
+        rec = self._active_display_record()
+        if not rec:
+            return
+        self._show_image_context_menu(self._viewer.mapToGlobal(pos), image_id=rec["id"])
+
+    def _on_thumb_context_menu(self, card: _ThumbCard, pos, item_id: str) -> None:
+        global_pos = card.mapToGlobal(pos)
+        if self._sp_state is not None:
+            self._select_sp_view(item_id)
+        else:
+            idx = self._thumb_row.indexOf(card)
+            if not 0 <= idx < len(self._gallery_entries):
+                return
+            self._select_gallery_index(idx)
+            item_id = self._gallery_entries[idx]["active"]["id"]
+        self._show_image_context_menu(global_pos, image_id=item_id)
+
+    def _show_image_context_menu(self, global_pos, *, image_id: str) -> None:
+        t = tokens(current_theme())
+        menu = QMenu(self)
+        act_inpaint = menu.addAction(studio_icon("brush", t["muted"], 14), "局部重绘")
+        act_reuse = menu.addAction(studio_icon("refresh", t["muted"], 14), "复用此图参数")
+
+        # Check if this image is an inpaint result with an existing source image
+        can_compare = False
+        pid = self._board_pid or self._session_pid
+        if pid:
+            try:
+                info = self.app.action({"action": "inpaint_params", "project": pid, "image_id": image_id})
+                can_compare = info.get("kind") == "inpaint" and bool(info.get("source_image_id"))
+            except Exception:
+                can_compare = False
+        act_compare = None
+        if can_compare:
+            act_compare = menu.addAction(studio_icon("compare", t["muted"], 14), "滑动对比原图")
+
+        act_sp = None
+        if self._sp_state is None:
+            act_sp = menu.addAction(studio_icon("spark", t["muted"], 14), "二采精修")
+        menu.addSeparator()
+        act_copy = menu.addAction(studio_icon("copy", t["muted"], 14), "复制原图")
+        act_save = menu.addAction(studio_icon("download", t["muted"], 14), "保存原图")
+
+        chosen = menu.exec(global_pos)
+        menu.deleteLater()
+        if chosen is None:
+            return
+        if chosen == act_inpaint:
+            self._open_inpaint(image_id)
+        elif chosen == act_reuse:
+            self._reuse_image_params(image_id)
+        elif act_compare is not None and chosen == act_compare:
+            self._open_compare_inpaint(image_id)
+        elif act_sp is not None and chosen == act_sp:
+            self._enter_second_pass()
+        elif chosen == act_copy:
+            self._copy_current_image()
+        elif chosen == act_save:
+            self._save_current_image()
+
+    def _open_inpaint(self, image_id: str | None = None) -> None:
+        pid = self._board_pid or self._session_pid
+        if not pid:
+            return
+        if not image_id:
+            rec = self._active_display_record()
+            if not rec:
+                return
+            image_id = rec["id"]
+        try:
+            dlg = InpaintDialog(self.app, pid, image_id, self)
+        except Exception as exc:
+            self.notify_requested.emit(f"无法打开局部重绘：{exc}", True)
+            return
+
+        def _on_updated():
+            if self._sp_state is not None:
+                self._exit_second_pass(silent=True)
+            self._active_gallery_idx = 0
+            self.refresh_gallery()
+
+        dlg.results_updated.connect(_on_updated)
+        dlg.job_submitted.connect(self.job_started.emit)
+        dlg.exec()
+        dlg.deleteLater()
+
+    def _open_compare_inpaint(self, image_id: str | None = None) -> None:
+        pid = self._board_pid or self._session_pid
+        if not pid:
+            return
+        if not image_id:
+            rec = self._active_display_record()
+            if not rec:
+                return
+            image_id = rec["id"]
+        try:
+            info = self.app.action({"action": "inpaint_params", "project": pid, "image_id": image_id})
+            src_id = info.get("source_image_id")
+            if not src_id:
+                self.notify_requested.emit("当前图片不是局部重绘结果", False)
+                return
+            src_info = self.app.action({"action": "inpaint_params", "project": pid, "image_id": src_id})
+            before_path = self.app.image_file_path(pid, src_info["file"])
+            after_path = self.app.image_file_path(pid, info["file"])
+        except Exception as exc:
+            self.notify_requested.emit(f"无法加载对比原图：{exc}", True)
+            return
+        BeforeAfterCompareDialog(before_path, after_path, self).exec()
+
+    def _reuse_image_params(self, image_id: str | None = None) -> None:
+        pid = self._board_pid or self._session_pid
+        if not pid:
+            return
+        if not image_id:
+            rec = self._active_display_record()
+            if not rec:
+                return
+            image_id = rec["id"]
+        try:
+            info = self.app.action({"action": "inpaint_params", "project": pid, "image_id": image_id})
+        except Exception as exc:
+            self.notify_requested.emit(f"无法读取此图参数：{exc}", True)
+            return
+
+        if self._sp_state is not None:
+            self._exit_second_pass(silent=True)
+
+        self._loading_ui = True
+        try:
+            if self._mode_stack.currentIndex() != 0:
+                self._set_mode_tab(0)
+            self.positive.setPlainText(info.get("positive") or "")
+            self.negative.setPlainText(info.get("negative") or "")
+            self._clear_selected_chars()
+
+            cp = info.get("checkpoint") or ""
+            idx = self.model_combo.findData(cp)
+            if idx >= 0:
+                self.model_combo.setCurrentIndex(idx)
+
+            actual_seed = info.get("seed")
+            self.seed_edit.setText(str(actual_seed) if actual_seed is not None else "")
+
+            self.size_widget.apply({
+                "aspect_ratio": info.get("aspect_ratio") or "3:2",
+                "resolution": info.get("resolution") or "default",
+            })
+            self.matte_chk.setChecked(bool(info.get("delta_matte_skin", True)))
+            self.consistency_chk.setChecked(bool(info.get("consistency_lora", False)))
+            self._krea_ablit_manual = True
+            self.krea_ablit_chk.blockSignals(True)
+            self.krea_ablit_chk.setChecked(bool(info.get("krea2_abliterated_encoder", False)))
+            self.krea_ablit_chk.blockSignals(False)
+
+            self._clear_selected_loras()
+            self._styles.restore_image(info.get("loras") or [])
+            available_loras = {
+                str(x).replace("\\", "/")
+                for x in ((self._drawing_opts.get("comfy") or {}).get("loras") or [])
+            }
+            for l in info.get("loras") or []:
+                f = str(l.get("file") or "").replace("\\", "/")
+                if f in available_loras:
+                    self._add_selected_lora(
+                        f,
+                        weight=l.get("weight"),
+                        insert_trigger=False,
+                    )
+                    if "trigger_words" in l:
+                        self._selected_loras[f].trigger_edit.setText(l["trigger_words"])
+
+            self._on_model_changed()
+        finally:
+            self._loading_ui = False
+
+        self._on_input_changed()
+        seed_note = f"（seed {actual_seed}）" if actual_seed is not None else ""
+        self.notify_requested.emit(f"已复用此图参数{seed_note}", False)
 
     def _copy_current_image(self) -> None:
         p = self._viewer.current_path()
